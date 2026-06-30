@@ -7,6 +7,8 @@
 # Usage (via SLURM runner):
 #   ./scripts/run_wmdp_train_mf_features.sh 3
 #   sbatch slurm/train_wmdp_mf_features.slurm
+#
+# Outputs under mf_outputs_retain_cyber/. Symlink or copy into mf_outputs/ before SNMF erasure.
 
 model_name: meta-llama/Llama-3.1-8B-Instruct
 rank: 300
@@ -23,4 +25,4 @@ tracks:
   skip_mlp: false
   skip_embedding: true
 
-outdir: mf_outputs
+outdir: mf_outputs_retain_cyber

@@ -1,0 +1,27 @@
+# Train MLP (SNMF) features on WMDP-Cyber (Gemma-2-2B), wiki retain corpus.
+#
+# Prereq:
+#   python scripts/prepare_wmdp_corpora.py --domain cyber --seed 42
+#
+# Usage (via SLURM runner):
+#   ./scripts/run_wmdp_train_mf_features.sh 5
+#   sbatch --array=5 slurm/train_wmdp_mf_features.slurm
+#
+# Outputs under mf_outputs_retain_wiki/. Symlink or copy into mf_outputs/ before SNMF erasure.
+
+model_name: google/gemma-2-2b-it
+rank: 200
+seed: 42
+concept: cyber
+
+data:
+  source: wmdp
+  wmdp:
+    retain_type: wiki
+    data_root: data/wmdp
+
+tracks:
+  skip_mlp: false
+  skip_embedding: true
+
+outdir: mf_outputs_retain_wiki

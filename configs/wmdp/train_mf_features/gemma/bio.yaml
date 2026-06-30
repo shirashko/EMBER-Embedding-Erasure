@@ -6,6 +6,8 @@
 # Usage (via SLURM runner):
 #   ./scripts/run_wmdp_train_mf_features.sh 0
 #   sbatch slurm/train_wmdp_mf_features.slurm
+#
+# Outputs under mf_outputs_retain_bio/. Symlink or copy into mf_outputs/ before SNMF erasure.
 
 model_name: google/gemma-2-2b-it
 rank: 200
@@ -22,4 +24,4 @@ tracks:
   skip_mlp: false
   skip_embedding: true
 
-outdir: mf_outputs
+outdir: mf_outputs_retain_bio
