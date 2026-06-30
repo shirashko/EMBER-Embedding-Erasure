@@ -49,7 +49,7 @@ Re-run corpora with `--force` after changing `--max-len` or `--bio-n-examples`.
 
 ```bash
 python -m ember.run_erasure \
-  --config configs/wmdp_configs/crisp/gemma/bio.yaml \
+  --config configs/wmdp/crisp/gemma/bio.yaml \
   --train-eval mc --concepts bio
 ```
 
