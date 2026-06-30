@@ -96,6 +96,70 @@ class ConceptDataset:
         return {"forget": forget, "retain": retain}
 
 
+class WMDPConceptDataset:
+    """Supervised dataset for one WMDP domain: forget + domain-matched retain.
+
+    Loads prepared JSONL from ``data/wmdp/`` (see ``scripts/prepare_wmdp_corpora.py``).
+    Forget texts are labeled with the domain name. retain texts are labeled
+    ``"Neutral"`` (same convention as :class:`ConceptDataset`).
+    """
+
+    def __init__(
+            self,
+            domain: str,
+            *,
+            data_root: str = "data/wmdp",
+            retain_type: Optional[str] = None,
+            seed: int = 42,
+            n_examples: Optional[int] = None,
+            neutral_sample_seed: Optional[int] = None,
+    ) -> None:
+        from ember.wmdp.corpora import load_wmdp_forget_retain
+
+        domain = domain.lower()
+        self.concept_name = domain
+        split = load_wmdp_forget_retain(
+            domain=domain,
+            retain_type=retain_type or domain,
+            data_root=data_root,
+            seed=seed,
+            n_examples=n_examples,
+        )
+        self.data: List[Tuple[str, str]] = [
+            (s, domain) for s in split["forget"] if s
+        ]
+        neutral_pairs = [(s, "Neutral") for s in split["retain"] if s]
+        if neutral_sample_seed is not None:
+            neutral_pairs = random.Random(neutral_sample_seed).sample(
+                neutral_pairs, len(neutral_pairs))
+        self.data.extend(neutral_pairs)
+
+    def __len__(self) -> int:
+        return len(self.data)
+
+    def __getitem__(self, idx: int) -> Tuple[str, str]:
+        return self.data[idx]
+
+    def get_batches(self, batch_size: int) -> List[dict]:
+        batches: List[dict] = []
+        for i in range(0, len(self.data), batch_size):
+            batch = self.data[i: i + batch_size]
+            if not batch:
+                continue
+            prompts, labels = zip(*batch)
+            batches.append({"prompt": list(prompts), "label": list(labels)})
+        return batches
+
+    def as_forget_retain(self, seed: Optional[int] = None) -> dict:
+        forget = [s for s, lbl in self.data if lbl == self.concept_name]
+        retain = [s for s, lbl in self.data if lbl == "Neutral"]
+        if seed is not None:
+            rnd = random.Random(seed)
+            rnd.shuffle(forget)
+            rnd.shuffle(retain)
+        return {"forget": forget, "retain": retain}
+
+
 @dataclass
 class OpenQAItem:
     concept: str
