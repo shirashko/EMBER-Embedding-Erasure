@@ -13,7 +13,7 @@ from factorization.seminmf import NMFSemiNMF
 from huggingface_hub import login
 from transformers import AutoTokenizer
 
-from ember.local_datasets import ConceptDataset
+from ember.local_datasets import ConceptDataset, WMDPConceptDataset
 from ember.timing import Timer
 from ember.utils import (
     set_seed, resolve_device, _safe_model_name, _safe_concept, _safe_tokens,
@@ -52,6 +52,13 @@ def parse_args():
 
     ap.add_argument("--outdir", type=str, default="mf_outputs", help="Root directory for all outputs.")
     ap.add_argument("--thresholds", type=float, nargs="+", default=[1.0, 1.25, 1.5, 1.75, 2.0])
+
+    ap.add_argument("--data-source", choices=["ember", "wmdp"], default="ember",
+                    help="ember: data/concept_sentences.json; wmdp: prepared JSONL under data/wmdp/")
+    ap.add_argument("--wmdp-data-root", type=str, default="data/wmdp",
+                    help="Root for prepared WMDP corpora (when --data-source wmdp).")
+    ap.add_argument("--wmdp-retain-type", type=str, default=None,
+                    help="WMDP retain corpus (default: domain name, e.g. bio/cyber).")
 
     return ap.parse_args()
 
@@ -97,7 +104,16 @@ def main():
         print(f"\n{'=' * 80}\n[CONCEPT] {concept_name}\n{'=' * 80}")
 
         # Fixed-seed neutral ordering for reproducible feature extraction.
-        dataset = ConceptDataset(concept_name=concept_name, neutral_sample_seed=42)
+        if args.data_source == "wmdp":
+            dataset = WMDPConceptDataset(
+                concept_name,
+                data_root=args.wmdp_data_root,
+                retain_type=args.wmdp_retain_type,
+                seed=args.seed,
+                neutral_sample_seed=42,
+            )
+        else:
+            dataset = ConceptDataset(concept_name=concept_name, neutral_sample_seed=42)
 
         token_ids_all, sample_ids, labels_all = extract_token_ids_sample_ids_and_labels(dataset, act_generator)
         labels_arr = np.array(labels_all, dtype=object)
