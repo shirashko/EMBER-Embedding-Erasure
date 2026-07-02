@@ -1,0 +1,8 @@
+configs/wmdp/train_mf_features/gemma/bio.yaml
+configs/wmdp/train_mf_features/gemma/cyber.yaml
+configs/wmdp/train_mf_features/gemma/bio_wiki.yaml
+configs/wmdp/train_mf_features/gemma/cyber_wiki.yaml
+configs/wmdp/train_mf_features/llama/bio_wiki.yaml
+configs/wmdp/train_mf_features/llama/cyber_wiki.yaml
+configs/wmdp/train_mf_features/llama/bio.yaml
+configs/wmdp/train_mf_features/llama/cyber.yaml
