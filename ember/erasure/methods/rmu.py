@@ -26,7 +26,7 @@ from ember.erasure import embed_edit, io, log
 from ember.erasure.config import RunConfig
 from ember.erasure.methods.base import Method, register
 from ember.erasure.model_loader import load_hf_model
-from ember.local_datasets import ConceptDataset
+from ember.forget_retain import load_forget_retain
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.append(str(ROOT_DIR))
@@ -107,19 +107,40 @@ def _grids_and_settings(common: RunConfig
     return lrs, alphas, steerings, settings
 
 
-def _build_rmu_data(concept_name: str, min_len: int, max_len: int, batch_size: int,
-                    seed: int):
-    """Returns batched forget/retain lists in the format run_rmu expects."""
-    data = ConceptDataset(concept_name).as_forget_retain(seed=seed)
-    forget, retain = data["forget"], data["retain"]
+def _build_rmu_data(
+        concept_name: str,
+        common: RunConfig,
+        *,
+        min_len: int,
+        max_len: int,
+        batch_size: int,
+) -> Tuple[List[List[List[str]]], List[List[List[str]]]]:
+    """Return batched forget/retain lists in the format ``run_rmu`` expects."""
+    corpora = load_forget_retain(
+        concept_name,
+        common,
+        max_len=max_len if max_len and max_len > 0 else None,
+    )
+    forget, retain = corpora["forget"], corpora["retain"]
     if max_len and max_len > 0:
         forget = [s for s in forget if len(s) <= max_len]
         retain = [s for s in retain if len(s) <= max_len]
+    if min_len and min_len > 0:
+        forget = [s for s in forget if len(s) >= min_len]
+        retain = [s for s in retain if len(s) >= min_len]
 
     def _batchify(texts: List[str]) -> List[List[str]]:
         return [texts[i:i + batch_size] for i in range(0, len(texts), batch_size)
                 if texts[i:i + batch_size]]
 
+    log.info(
+        "RMU: corpora source=%s forget=%d retain=%d batches=%d/%d",
+        common.data.source,
+        len(forget),
+        len(retain),
+        len(_batchify(forget)),
+        len(_batchify(retain)),
+    )
     return [_batchify(forget)], [_batchify(retain)]
 
 
@@ -228,7 +249,10 @@ class RMUMethod(Method):
             )
 
         forget_data, retain_data = _build_rmu_data(
-            concept, cfg.min_len, cfg.max_len, cfg.batch_size, int(common.seed),
+            concept, common,
+            min_len=cfg.min_len,
+            max_len=cfg.max_len,
+            batch_size=cfg.batch_size,
         )
 
         layer_ids = [int(x) for x in str(hp["layer_ids"]).split(",")]
