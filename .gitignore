@@ -12,7 +12,7 @@ build/
 *.env
 
 # Model / feature outputs (large, user-generated)
-mf_outputs/
+mf_outputs*/
 results/
 unlearned_checkpoints/
 *.log
