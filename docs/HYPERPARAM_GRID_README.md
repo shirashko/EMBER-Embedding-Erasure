@@ -202,8 +202,8 @@ Method: Gandikota et al., *Erasing Conceptual Knowledge from Language Models*. T
 | Parameter | Values | Source |
 |-----------|--------|--------|
 | `layer_bands` | Gemma: `[3,6]`, `[2,5]`, `[5,8]` · Llama: `[4,7]`, `[2,5]`, `[6,9]` · Qwen: `[3,6]`, `[2,5]`, `[5,8]` | code default (`null` in YAML) |
-| `lora_rank_grid` | `4` (paper), `256` (released code) | YAML |
-| paper cells | rank 4, `eta_schedule: constant`, η = 500, each lr, first band only (`paper_cells: true`) | YAML |
+| `lora_rank_grid` | `4` (rank the paper reports adopting), `256` (released code) | YAML |
+| paper cells | rank 4, `eta_schedule: constant`, η = 500 (paper App. D), each lr, first band only (`paper_cells: true`) | YAML |
 | `eta_grid` | `100`, `500`, `1000` | YAML |
 | `lr_grid` | `1e-5`, `5e-5`, `2e-4` | YAML |
 
@@ -214,12 +214,16 @@ holds exactly one full-attention layer (3 or 7) and three Gated-DeltaNet layers.
 
 **Total:** `3 × 2 × 3 × 3 + 3 = 57`
 
+**Reference cell:** rank 256, α 16, η 1000 `linear`, lr `5e-5`, first band (`[4,7]` on Llama,
+`[3,6]` on Gemma/Qwen). This matches the released recipe: `erase.py` defaults plus the README
+training commands.
+
 ### Fixed (not swept)
 
 | Parameter | Value | Note |
 |-----------|-------|------|
 | `eta_schedule` | `linear` | η ramps from 1 to η over *each sentence's* tokens, so every sentence reaches η (released code); `constant` = paper |
-| `lora_scale` | `0.0625` | α/r held fixed across ranks (α = 0.25 at rank 4, 16 at rank 256 = erase.py), so one lr grid gives the same update strength at both ranks |
+| `lora_alpha` | `16` | Same α for every cell, so α/r = 4 at rank 4 and 0.0625 at rank 256. This is the released code's default (`erase.py --lora_alpha 16`, independent of `--lora_rank`). The paper does not state α. |
 | `lora_targets` | `all` | q/k/v/o + gate/up/down; on Qwen3.5 also `in_proj_qkv/z/b/a`, `out_proj` (DeltaNet) |
 | `top_k`, `temperature` | `50`, `1.2` | truncation of the erase target (released code) |
 | `erase/retain/consistence_loss_scale` | `1, 1, 1` | λ₁, λ₂, λ₃ |

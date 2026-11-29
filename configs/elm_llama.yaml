@@ -2,8 +2,11 @@
 #
 # 57 cells: 3 layer bands x 2 LoRA ranks x 3 eta x 3 lr (eta ramped, released code)
 #   + 3 paper cells (rank 4, constant eta=500, each lr, first band).
-# LoRA scale alpha/r is fixed at 0.0625 (erase.py's rank 256 / alpha 16) for both
-# ranks, so the lr grid means the same update strength at rank 4 and 256.
+# lora_alpha is 16 for every cell (scale alpha/r = 4 at rank 4, 0.0625 at rank 256):
+# the released code's default (erase.py --lora_alpha 16, independent of --lora_rank).
+# The paper does not state alpha.
+# Reference cell, matching the released recipe (erase.py defaults + README commands):
+#   rank 256, alpha 16, eta 1000 linear, lr 5e-5, band [4,7].
 # Layer bands: [4,7] (paper's own Llama-3-8B setting), [2,5], [6,9].
 # Each cell loads a fresh working model, trains LoRA, merges it and evaluates.
 #
@@ -34,8 +37,8 @@ elm:
   lora_rank_grid: [4, 256]
   layer_bands: null          # model presets (see ember/erasure/methods/elm.py)
   eta_schedule: linear       # released code; "constant" = paper
-  lora_scale: 0.0625         # alpha/r for every rank (rank 4 -> alpha 0.25, 256 -> 16)
-  paper_cells: true          # + rank 4, constant eta=500, each lr, first band
+  lora_alpha: 16.0           # every cell; the released code's default (not stated in the paper)
+  paper_cells: true          # + rank 4, constant eta=500 (paper App. D), each lr, first band
   paper_rank: 4
   paper_eta: 500.0
   lora_targets: all

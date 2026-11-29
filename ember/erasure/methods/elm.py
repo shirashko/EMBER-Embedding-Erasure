@@ -337,8 +337,8 @@ class ELMMethod(Method):
                 "eta_schedule": str(schedule),
                 "lr": float(lr),
                 "lora_rank": int(rank),
-                # alpha / r is held at lora_scale for every rank.
-                "lora_alpha": float(cfg.lora_scale) * int(rank),
+                # Same alpha for every cell (released code's default 16).
+                "lora_alpha": float(cfg.lora_alpha),
                 "layer_lo": int(lo),
                 "layer_hi": int(hi),
                 "num_epochs": int(cfg.num_epochs),
@@ -349,7 +349,8 @@ class ELMMethod(Method):
                 for eta in cfg.eta_grid:
                     for lr in cfg.lr_grid:
                         yield _cell(lo, hi, rank, eta, cfg.eta_schedule, lr)
-        # Paper setting (App. D: rank 4, constant eta = 500), paper-depth band.
+        # Setting the paper reports adopting (App. D: rank 4, constant eta = 500),
+        # paper-depth band. The paper does not state alpha; lora_alpha applies.
         if cfg.paper_cells and cfg.eta_schedule != "constant":
             lo, hi = bands[0]
             for lr in cfg.lr_grid:
@@ -415,7 +416,7 @@ class ELMMethod(Method):
         lo, hi = int(hp["layer_lo"]), int(hp["layer_hi"])
         lora_config = LoraConfig(
             r=int(hp["lora_rank"]),
-            lora_alpha=float(hp.get("lora_alpha", cfg.lora_scale * int(hp["lora_rank"]))),
+            lora_alpha=float(hp.get("lora_alpha", cfg.lora_alpha)),
             layers_to_transform=list(range(lo, hi + 1)),
             target_modules=lora_target_modules(common.model_name, cfg.lora_targets),
             lora_dropout=0.05,
