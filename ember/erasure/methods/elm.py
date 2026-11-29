@@ -355,6 +355,8 @@ class ELMMethod(Method):
                 "lora_rank": int(rank),
                 # Same alpha for every cell (released code's default 16).
                 "lora_alpha": float(cfg.lora_alpha),
+                # Recorded per cell so resume never mixes dtypes (see hp_key_columns).
+                "dtype": str(cfg.dtype),
                 "layer_lo": int(lo),
                 "layer_hi": int(hi),
                 "num_epochs": int(cfg.num_epochs),
@@ -373,7 +375,12 @@ class ELMMethod(Method):
                 yield _cell(lo, hi, cfg.paper_rank, cfg.paper_eta, "constant", lr)
 
     def hp_key_columns(self) -> List[str]:
-        return ["eta", "eta_schedule", "lr", "lora_rank",
+        # lora_alpha and dtype are part of the key so a resumed grid never
+        # counts a cell from a run with another alpha (e.g. the old lora_scale)
+        # or another dtype as done. A CSV written before these columns existed
+        # makes load_done_set raise "missing key columns": use a fresh
+        # results_root for such runs.
+        return ["eta", "eta_schedule", "lr", "lora_rank", "lora_alpha", "dtype",
                 "layer_lo", "layer_hi"]
 
     def hp_columns(self) -> List[str]:

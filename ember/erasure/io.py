@@ -151,7 +151,7 @@ _INT_COL_SUFFIXES = ("_lo", "_hi", "_step", "_id")
 
 
 # Key columns holding strings; every other non-int key column is a float.
-STR_KEY_COLUMNS = ("setting_name", "eta_schedule")
+STR_KEY_COLUMNS = ("setting_name", "eta_schedule", "dtype")
 
 
 def cast_key_cell(col: str, value: Any) -> Any:
@@ -363,7 +363,7 @@ CRISP_HP_COLUMNS: List[str] = [
 ]
 
 ELM_HP_COLUMNS: List[str] = [
-    "eta", "eta_schedule", "lr", "lora_rank", "lora_alpha",
+    "eta", "eta_schedule", "lr", "lora_rank", "lora_alpha", "dtype",
     "layer_lo", "layer_hi", "num_epochs",
     "loss_erase", "loss_retain", "loss_consistence",
 ]
