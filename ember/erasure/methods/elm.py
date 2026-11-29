@@ -185,8 +185,53 @@ def consistency_path(common: RunConfig, concept: str) -> Path:
     return root / _safe_model_name(common.model_name) / name
 
 
-def _load_consistency(path: Path) -> List[Dict[str, str]]:
-    records = json.loads(path.read_text(encoding="utf-8"))["records"]
+# Bump when the way fluency data is generated changes; older cache files are
+# then regenerated instead of silently reused.
+#   1: initial
+#   2: stop at chat end-of-turn tokens, never sample <think>/</think>
+CONSISTENCY_FORMAT_VERSION = 2
+
+# Chat end-of-turn tokens. Gemma-2 and Llama-3.1 already list theirs as eos;
+# Qwen3.5 ships no generation_config and its config eos is only
+# <|endoftext|>, so sampling ran past <|im_end|> into a new chat turn.
+_END_OF_TURN_TOKENS = ("<|im_end|>", "<|endoftext|>", "<|eot_id|>", "<end_of_turn>")
+# Reasoning-mode tags (Qwen3.5). Without suppression ~25% of guided fluency
+# samples opened a "<think> Here's a thinking process ..." block (~19% of
+# all fluency tokens), which the fluency loss would then teach as the
+# response to the concept.
+_THINK_TOKENS = ("<think>", "</think>")
+
+
+def _single_token_ids(tokenizer: Any, tokens: Sequence[str]) -> List[int]:
+    ids = []
+    for t in tokens:
+        enc = tokenizer.encode(t, add_special_tokens=False)
+        if len(enc) == 1:
+            ids.append(int(enc[0]))
+    return ids
+
+
+def generation_controls(model: Any, tokenizer: Any) -> Dict[str, Any]:
+    """Stop / suppress settings for fluency-data sampling on this model."""
+    eos = getattr(model.config, "eos_token_id", None)
+    eos = [eos] if isinstance(eos, int) else list(eos or [])
+    if tokenizer.eos_token_id is not None:
+        eos.append(int(tokenizer.eos_token_id))
+    stop = sorted(set(eos) | set(_single_token_ids(tokenizer, _END_OF_TURN_TOKENS)))
+    suppress = sorted(set(_single_token_ids(tokenizer, _THINK_TOKENS)))
+    return {"stop_token_ids": stop, "suppress_token_ids": suppress,
+            "cut_strings": list(_THINK_TOKENS)}
+
+
+def _load_consistency(path: Path) -> Optional[List[Dict[str, str]]]:
+    """Return cached records, or None if the file predates the current format."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    version = payload.get("format_version", 1)
+    if version != CONSISTENCY_FORMAT_VERSION:
+        log.warning("ELM: %s has format_version %s (current %d); regenerating",
+                    path, version, CONSISTENCY_FORMAT_VERSION)
+        return None
+    records = payload["records"]
     log.info("ELM: loaded %d consistency records <- %s", len(records), path)
     return records
 
@@ -209,15 +254,19 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
     path = consistency_path(common, concept)
     cfg = common.elm
     if path.is_file():
-        return _load_consistency(path)
+        records = _load_consistency(path)
+        if records is not None:
+            return records
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_suffix(".lock"), "w") as lock_fh:
         log.info("ELM: waiting for consistency-data lock %s", lock_fh.name)
         fcntl.flock(lock_fh, fcntl.LOCK_EX)
         try:
-            if path.is_file():  # another job generated it while we waited
-                return _load_consistency(path)
+            if path.is_file():  # another job may have generated it while we waited
+                records = _load_consistency(path)
+                if records is not None:
+                    return records
 
             texts = list(forget)
             if cfg.consistency_max_samples and cfg.consistency_max_samples > 0:
@@ -225,14 +274,21 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
             desc = concept_description(concept, cfg.concept_descriptions)
             log.info("ELM: generating %d consistency continuations (gamma=%g) for %r",
                      len(texts), cfg.consistency_gamma, concept)
+            controls = generation_controls(model, tokenizer)
+            log.info("ELM: fluency sampling stops at %s, suppresses %s",
+                     controls["stop_token_ids"], controls["suppress_token_ids"])
             model.eval()
             t0 = time.time()
             # elm_core.generate passes use_cache=True explicitly, so this is fast
             # even though load_hf_model sets config.use_cache=False.
             records = generate_consistency_data(
                 model, tokenizer, texts, desc, seed=int(common.seed),
-                min_len=cfg.min_len, gamma=cfg.consistency_gamma, action="erase")
+                min_len=cfg.min_len, gamma=cfg.consistency_gamma, action="erase",
+                **controls)
             payload = {
+                "format_version": CONSISTENCY_FORMAT_VERSION,
+                "stop_token_ids": controls["stop_token_ids"],
+                "suppress_token_ids": controls["suppress_token_ids"],
                 "model_name": common.model_name,
                 "concept": concept,
                 "concept_description": desc,
