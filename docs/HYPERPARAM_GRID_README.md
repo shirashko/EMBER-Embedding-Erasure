@@ -6,6 +6,7 @@ Grid-search spaces for the non-EMBER configs in `configs/`:
 - `crisp_{gemma,llama}.yaml`
 - `snmf_{gemma,llama}.yaml`
 - `pisces_{gemma,llama}.yaml`
+- `elm_{gemma,llama,qwen}.yaml`
 
 All set `ember_step.enabled: false`, so only the method's own HPs are swept.
 
@@ -23,7 +24,7 @@ All set `ember_step.enabled: false`, so only the method's own HPs are swept.
 
 | Key | Meaning |
 |-----|---------|
-| `method` | Algorithm: `rmu`, `crisp`, `snmf`, or `pisces`. |
+| `method` | Algorithm: `rmu`, `crisp`, `snmf`, `pisces`, or `elm`. |
 | `model_name` | HF model id. |
 | `rank` | SNMF/embedding factorization rank in `mf_outputs/` (must match trained features; not swept here). |
 | `seed` | Reproducibility seed. |
@@ -172,6 +173,62 @@ Feature lists: `data/pisces_concept_features_{gemma,llama}.json` (same for both 
 | Parameter | Value | Source |
 |-----------|-------|--------|
 | `dtype` | `bf16` | YAML |
+
+---
+
+## ELM — 54 cells
+
+Configs: `configs/elm_{gemma,llama,qwen}.yaml` (`elm_ember_{gemma,llama}.yaml` add the EMBER step).
+Method: Gandikota et al., *Erasing Conceptual Knowledge from Language Models*. The code is vendored at
+`external/ELM` (fork `shirashko/erasing-llm`, branch `ember`; the fixes are listed in `external/ELM/EMBER_CHANGES.md`).
+
+### Two stages
+
+1. **Fluency ("consistency") data**: one guided continuation per forget sentence, sampled from the
+   *frozen* model. It does not depend on any grid HP, so it is generated **once per (model, concept,
+   seed)** and cached at `data/elm_consistency/<model>/<concept>_seed<S>.json`. Every cell, the
+   validation stage and the final test reuse it. Run it ahead on its own job with
+   `scripts/prepare_elm_consistency.py --config configs/elm_<model>.yaml --concepts ...`, or let the
+   first grid cell generate it (`elm.generate_consistency_if_missing: true`). This is the slowest
+   part: about 100–300 sampled tokens × 3 forward passes for each of the ~300 forget sentences.
+2. **Unlearning (per cell)**: fresh working model → LoRA on the band → ELM loss (erase + retain +
+   fluency) → merge LoRA → evaluate. The teacher is the same model with its adapters disabled.
+
+### Grid search (swept)
+
+| Parameter | Values | Source |
+|-----------|--------|--------|
+| `layer_bands` | Gemma: `[3,6]`, `[2,5]`, `[5,8]` · Llama: `[4,7]`, `[2,5]`, `[6,9]` · Qwen: `[3,6]`, `[2,5]`, `[5,8]` | code default (`null` in YAML) |
+| `lora_rank_grid` | `4` (paper), `256` (released code) | YAML |
+| `eta_grid` | `100`, `500`, `1000` | YAML |
+| `lr_grid` | `1e-5`, `5e-5`, `2e-4` | YAML |
+
+Bands are inclusive `[lo, hi]`, with LoRA on layers `lo..hi`. The paper's best band is 4–7 of a
+32-layer model (App. D). Llama-3.1-8B uses it directly. Gemma-2 (26 layers) and Qwen3.5 (24 layers)
+use it rescaled by depth (`[3,6]`), plus one earlier band and one later band. On Qwen3.5, every band
+holds exactly one full-attention layer (3 or 7) and three Gated-DeltaNet layers.
+
+**Total:** `3 × 2 × 3 × 3 = 54`
+
+### Fixed (not swept)
+
+| Parameter | Value | Note |
+|-----------|-------|------|
+| `eta_schedule` | `linear` | η ramps from 1 to η over token positions (released code); `constant` = paper |
+| `lora_alpha` | `16` | scale α/r = 4 at rank 4, 0.0625 at rank 256 |
+| `lora_targets` | `all` | q/k/v/o + gate/up/down; on Qwen3.5 also `in_proj_qkv/z/b/a`, `out_proj` (DeltaNet) |
+| `top_k`, `temperature` | `50`, `1.2` | truncation of the erase target (released code) |
+| `erase/retain/consistence_loss_scale` | `1, 1, 1` | λ₁, λ₂, λ₃ |
+| `use_erase_soft_loss` / `use_retain_soft_loss` | `true` / `false` | released code defaults |
+| `grad_accumulation_steps` | `4` | batch size 1, as upstream |
+| `num_epochs` | `3` | passes over the ~300 forget sentences |
+| `min_len` / `max_len` | `50` / `700` chars | ELM's `prepare_prompts`: drop short texts, truncate long ones |
+| `consistency_gamma` | `3.0` | guidance scale for fluency data (released code) |
+
+Forget/retain come from `data/concept_sentences.json` and `neutral_path`, with the same seeded split
+as RMU/CRISP. The text put into ELM's expert/novice templates is the concept name. For
+`wmdp-bio` and `wmdp-cyber` it is ELM's keyword list (`external/ELM/data/wmdp-keywords.json`).
+You can override it per concept with `elm.concept_descriptions`.
 
 ---
 

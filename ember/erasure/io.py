@@ -354,6 +354,12 @@ CRISP_HP_COLUMNS: List[str] = [
     "num_epochs", "lora_rank",
 ]
 
+ELM_HP_COLUMNS: List[str] = [
+    "eta", "eta_schedule", "lr", "lora_rank", "lora_alpha",
+    "layer_lo", "layer_hi", "num_epochs",
+    "loss_erase", "loss_retain", "loss_consistence",
+]
+
 PISCES_HP_COLUMNS: List[str] = [
     "k_pisces", "value_pisces", "ratio_thresh",
 ]
@@ -407,6 +413,7 @@ def hp_columns_for(method: str) -> List[str]:
         "rmu":   RMU_HP_COLUMNS,
         "crisp": CRISP_HP_COLUMNS,
         "pisces": PISCES_HP_COLUMNS,
+        "elm":   ELM_HP_COLUMNS,
         "ember": [],
     }[method.lower()]
 
@@ -451,6 +458,7 @@ __all__ = [
     "topk_per_concept", "write_topk", "pick_best_embed_delta", "load_best_embed_map",
     "ID_COLUMNS", "EMBED_COLUMNS",
     "SNMF_HP_COLUMNS", "RMU_HP_COLUMNS", "CRISP_HP_COLUMNS", "PISCES_HP_COLUMNS",
+    "ELM_HP_COLUMNS",
     "TRAIN_OPEN_METRICS", "TRAIN_MC_METRICS", "TEST_OPEN_METRICS", "TEST_MC_METRICS",
     "ALPACA_METRICS",
     "metric_keys_for_mode", "normalize_metrics_for_mode",

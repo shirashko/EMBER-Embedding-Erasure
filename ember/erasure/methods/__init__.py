@@ -9,5 +9,6 @@ from ember.erasure.methods import rmu
 from ember.erasure.methods import crisp
 from ember.erasure.methods import ember
 from ember.erasure.methods import pisces
+from ember.erasure.methods import elm
 
 __all__ = ["base"]

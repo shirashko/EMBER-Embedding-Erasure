@@ -1,0 +1,66 @@
+# ELM (Erasure of Language Memory) on Gemma-2-2b-it (no EMBER embedding step).
+#
+# 54-cell grid: 3 layer bands x 2 LoRA ranks x 3 eta x 3 lr.
+# Layer bands: [3,6] (paper's 4-7 of 32 rescaled to 26 layers), [2,5], [5,8].
+# Each cell loads a fresh working model, trains LoRA, merges it and evaluates.
+#
+# Fluency data is generated once per concept (frozen model) and cached under
+# elm.consistency_dir; every cell reuses it. To produce it on a separate job
+# first (recommended, it is the slowest part):
+#   python scripts/prepare_elm_consistency.py --config configs/elm_gemma.yaml \
+#       --concepts "Harry Potter"
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/elm_gemma.yaml \
+#       --train-eval mc --concepts "Harry Potter"
+
+method: elm
+model_name: google/gemma-2-2b-it
+rank: 100
+seed: 42
+topk: 15
+run_tests_after_train: true
+
+selection:
+  ratio_thresh: 2.0
+
+ember_step:
+  enabled: false
+
+elm:
+  eta_grid: [100.0, 500.0, 1000.0]
+  lr_grid: [1.0e-5, 5.0e-5, 2.0e-4]
+  lora_rank_grid: [4, 256]
+  layer_bands: null          # model presets (see ember/erasure/methods/elm.py)
+  eta_schedule: linear       # released code; "constant" = paper
+  lora_alpha: 16
+  lora_targets: all
+  top_k: 50
+  temperature: 1.2
+  erase_loss_scale: 1.0
+  retain_loss_scale: 1.0
+  consistence_loss_scale: 1.0
+  use_erase_soft_loss: true
+  use_retain_soft_loss: false
+  grad_accumulation_steps: 4
+  num_epochs: 3
+  min_len: 50
+  max_len: 700
+  consistency_gamma: 3.0
+  consistency_max_samples: 0
+  consistency_dir: data/elm_consistency
+  generate_consistency_if_missing: true
+
+eval:
+  alpaca: false
+  min_mmlu: 0.7
+  max_qa_acc: 0.6
+
+relearning:
+  enabled: true
+  max_paragraphs: 100
+  csv_path: data/relearn_paragraphs.json
+
+checkpoint:
+  enabled: true
+  root: unlearned_checkpoints

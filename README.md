@@ -31,7 +31,7 @@ pip install -e .
 cp .env.example .env   # then add your HF_TOKEN and GEMINI_API_KEY
 ```
 
-The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES).
+The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES, ELM).
 `HF_TOKEN` is needed to download gated models (e.g. Llama-3.1-8B-Instruct);
 `GEMINI_API_KEY` is needed for feature interpretation and the Alpaca coherence judge
 (the erasure grids run without it). See `.env.example` for details.
@@ -104,7 +104,7 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 ```
 
 **Methods** (the `method` field / config prefix): `snmf`, `rmu`, `crisp`, `pisces`,
-`ember`. Config names follow `<method>_<model>.yaml` for the method alone and
+`elm`, `ember`. Config names follow `<method>_<model>.yaml` for the method alone and
 `<method>_ember_<model>.yaml` to augment it with the EMBER embedding edit, where
 `<model>` is `gemma` or `llama`. For example, `configs/rmu_ember_llama.yaml` runs RMU
 with EMBER on Llama.

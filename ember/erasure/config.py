@@ -32,7 +32,7 @@ import yaml
 from ember.erasure.io import ROOT_DIR
 from ember.local_datasets import resolve_neutral_path
 
-METHODS = ("snmf", "rmu", "crisp", "ember", "pisces")
+METHODS = ("snmf", "rmu", "crisp", "ember", "pisces", "elm")
 TRAIN_EVAL_MODES = ("mc", "open")
 
 _EMBER_DELTAS = [0.1, 0.5, 1.0, 5.0, 10.0, 50.0, 100.0, 200.0, 500.0, 1000.0]
@@ -150,6 +150,48 @@ class PISCESGridConfig:
 
 
 @dataclass
+class ELMGridConfig:
+    """Grid config for ELM (Gandikota et al., erasing-llm; external/ELM).
+
+    Grid axes: layer band x LoRA rank x eta x lr. Everything else is fixed per
+    run. Defaults follow the released erase.py unless noted.
+    """
+    eta_grid: List[float] = field(default_factory=lambda: [100.0, 500.0, 1000.0])
+    lr_grid: List[float] = field(default_factory=lambda: [1e-5, 5e-5, 2e-4])
+    # 4 = paper (App. D); 256 = erase.py default. lora_alpha is fixed, so the
+    # LoRA scale alpha/r differs between them (4 vs 0.0625).
+    lora_rank_grid: List[int] = field(default_factory=lambda: [4, 256])
+    # Inclusive [lo, hi] bands; null = the model's three presets (methods/elm.py).
+    layer_bands: Optional[List[List[int]]] = None
+    # "linear": eta ramps 1 -> eta over token positions (erase.py).
+    # "constant": eta at every position (paper).
+    eta_schedule: str = "linear"
+    lora_alpha: int = 16
+    # "all" = attn + MLP (+ DeltaNet projections on Qwen3.5); "mlp"; "attn".
+    lora_targets: str = "all"
+    top_k: int = 50             # 0 disables the top-k truncation of the target
+    temperature: float = 1.2    # 0 disables
+    erase_loss_scale: float = 1.0
+    retain_loss_scale: float = 1.0
+    consistence_loss_scale: float = 1.0
+    use_erase_soft_loss: bool = True
+    use_retain_soft_loss: bool = False
+    grad_accumulation_steps: int = 4
+    num_epochs: int = 3
+    # Text filtering as in ELM's prepare_prompts: drop len <= min_len chars,
+    # truncate to max_len chars.
+    min_len: int = 50
+    max_len: int = 700
+    # Fluency data (generated once per model/concept/seed, then cached).
+    consistency_gamma: float = 3.0
+    consistency_max_samples: int = 0   # 0 = one continuation per forget text
+    consistency_dir: str = "data/elm_consistency"
+    generate_consistency_if_missing: bool = True
+    # Optional {concept: text} overrides for the expert / novice templates.
+    concept_descriptions: Optional[Dict[str, str]] = None
+
+
+@dataclass
 class EvalConfig:
     alpaca: bool = False
     min_mmlu: float = 0.7
@@ -208,6 +250,7 @@ class RunConfig:
     crisp: CRISPGridConfig = field(default_factory=CRISPGridConfig)
     ember: EMBERConfig = field(default_factory=EMBERConfig)
     pisces: PISCESGridConfig = field(default_factory=PISCESGridConfig)
+    elm: ELMGridConfig = field(default_factory=ELMGridConfig)
 
     # CLI-supplied (not from YAML):
     concepts: List[str] = field(default_factory=list)
@@ -259,6 +302,16 @@ class RunConfig:
         if self.method == "rmu" and self.rmu.update_settings is not None:
             from ember.erasure.methods.rmu import validate_update_settings
             validate_update_settings(self.rmu.update_settings, self.model_name)
+        if self.method == "elm":
+            if self.elm.eta_schedule not in ("linear", "constant"):
+                raise ValueError("elm.eta_schedule must be 'linear' or 'constant', "
+                                 f"got {self.elm.eta_schedule!r}")
+            if self.elm.lora_targets not in ("all", "mlp", "attn"):
+                raise ValueError("elm.lora_targets must be 'all', 'mlp' or 'attn', "
+                                 f"got {self.elm.lora_targets!r}")
+            if self.elm.layer_bands is not None:
+                from ember.erasure.methods.elm import validate_layer_bands
+                validate_layer_bands(self.elm.layer_bands, self.model_name)
         if self.method == "snmf":
             from ember.erasure.methods.snmf import validate_snmf_layer_ranges
             validate_snmf_layer_ranges(
@@ -311,6 +364,7 @@ def load_yaml(path: Path) -> RunConfig:
         "crisp": CRISPGridConfig,
         "ember": EMBERConfig,
         "pisces": PISCESGridConfig,
+        "elm": ELMGridConfig,
     }
 
     known = {f.name for f in fields(RunConfig)}
@@ -393,7 +447,7 @@ __all__ = [
     "METHODS", "TRAIN_EVAL_MODES",
     "EMBERStepConfig", "SelectionConfig",
     "SNMFGridConfig", "RMUGridConfig", "CRISPGridConfig", "EMBERConfig",
-    "PISCESGridConfig",
+    "PISCESGridConfig", "ELMGridConfig",
     "EvalConfig", "RelearningConfig", "CheckpointConfig", "RunConfig",
     "load_yaml", "build_parser", "parse_args",
 ]
