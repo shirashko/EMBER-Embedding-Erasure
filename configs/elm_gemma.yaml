@@ -42,6 +42,7 @@ elm:
   paper_rank: 4
   paper_eta: 500.0
   lora_targets: all
+  dtype: float32             # working model, teacher logits and LoRA merge; released code's default (erase.py --dtype float32)
   top_k: 50
   temperature: 1.2
   erase_loss_scale: 1.0

@@ -98,6 +98,14 @@ _QWEN_DELTANET = ["in_proj_qkv", "in_proj_z", "in_proj_b", "in_proj_a", "out_pro
 _WMDP_KEYWORD_KEYS = {"wmdp-bio": "bio", "wmdp-cyber": "cyber"}
 
 
+_ELM_DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16}
+
+
+def elm_torch_dtype(cfg: Any) -> torch.dtype:
+    """torch dtype for ELM's working model / teacher / merge (``elm.dtype``)."""
+    return _ELM_DTYPES[cfg.dtype]
+
+
 def _model_family(model_name: str) -> str:
     name = model_name.lower()
     if "qwen" in name:
@@ -223,13 +231,20 @@ def generation_controls(model: Any, tokenizer: Any) -> Dict[str, Any]:
             "cut_strings": list(_THINK_TOKENS)}
 
 
-def _load_consistency(path: Path) -> Optional[List[Dict[str, str]]]:
-    """Return cached records, or None if the file predates the current format."""
+def _load_consistency(path: Path, dtype: str) -> Optional[List[Dict[str, str]]]:
+    """Return cached records, or None if the file predates the current format
+    or was sampled in a different dtype (files without a dtype field were
+    sampled in bfloat16)."""
     payload = json.loads(path.read_text(encoding="utf-8"))
     version = payload.get("format_version", 1)
     if version != CONSISTENCY_FORMAT_VERSION:
         log.warning("ELM: %s has format_version %s (current %d); regenerating",
                     path, version, CONSISTENCY_FORMAT_VERSION)
+        return None
+    cached_dtype = payload.get("dtype", "bfloat16")
+    if cached_dtype != dtype:
+        log.warning("ELM: %s was sampled in %s (elm.dtype is %s); regenerating",
+                    path, cached_dtype, dtype)
         return None
     records = payload["records"]
     log.info("ELM: loaded %d consistency records <- %s", len(records), path)
@@ -254,7 +269,7 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
     path = consistency_path(common, concept)
     cfg = common.elm
     if path.is_file():
-        records = _load_consistency(path)
+        records = _load_consistency(path, cfg.dtype)
         if records is not None:
             return records
 
@@ -264,7 +279,7 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
         fcntl.flock(lock_fh, fcntl.LOCK_EX)
         try:
             if path.is_file():  # another job may have generated it while we waited
-                records = _load_consistency(path)
+                records = _load_consistency(path, cfg.dtype)
                 if records is not None:
                     return records
 
@@ -287,6 +302,7 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
                 **controls)
             payload = {
                 "format_version": CONSISTENCY_FORMAT_VERSION,
+                "dtype": cfg.dtype,
                 "stop_token_ids": controls["stop_token_ids"],
                 "suppress_token_ids": controls["suppress_token_ids"],
                 "model_name": common.model_name,
@@ -393,8 +409,11 @@ class ELMMethod(Method):
         info: Dict[str, Any] = {}
 
         self._free_working_model()
-        log.info("ELM: loading fresh working model for this cell")
-        model, work_tok = load_hf_model(common.model_name, common.cache_dir)
+        # elm.dtype (default float32, as erase.py) governs the working model,
+        # the frozen teacher (same model, adapters disabled) and the merge.
+        log.info("ELM: loading fresh working model for this cell (dtype=%s)", cfg.dtype)
+        model, work_tok = load_hf_model(common.model_name, common.cache_dir,
+                                        dtype=elm_torch_dtype(cfg))
 
         if float(hp.get("delta_embed", 0.0)) != 0.0:
             raise ValueError("ELM runs without the EMBER embedding step; "

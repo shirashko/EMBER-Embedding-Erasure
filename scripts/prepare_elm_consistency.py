@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 from ember.erasure import log  # noqa: E402
 from ember.erasure.config import load_yaml  # noqa: E402
 from ember.erasure.methods.elm import (build_consistency_data, build_elm_data,  # noqa: E402
-                                       consistency_path)
+                                       consistency_path, elm_torch_dtype)
 from ember.erasure.model_loader import load_hf_model  # noqa: E402
 
 
@@ -47,7 +47,9 @@ def main() -> None:
     if args.neutral_path is not None:
         cfg.neutral_path = args.neutral_path
 
-    model, tokenizer = load_hf_model(cfg.model_name, cfg.cache_dir)
+    # Same dtype as training (elm.dtype), so the cache is accepted there.
+    model, tokenizer = load_hf_model(cfg.model_name, cfg.cache_dir,
+                                     dtype=elm_torch_dtype(cfg.elm))
     for concept in args.concepts:
         path = consistency_path(cfg, concept)
         if path.is_file():

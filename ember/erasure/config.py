@@ -202,6 +202,14 @@ class ELMGridConfig:
     generate_consistency_if_missing: bool = True
     # Optional {concept: text} overrides for the expert / novice templates.
     concept_descriptions: Optional[Dict[str, str]] = None
+    # Dtype of ELM's working model, which is also the frozen teacher (adapters
+    # disabled) and what the LoRA is merged into, and of fluency-data sampling.
+    # float32 = the released code's default (erase.py --dtype float32): eta
+    # (100-1000) multiplies the expert-novice log-prob difference, so bf16
+    # rounding in the teacher logits is amplified into the target, and small
+    # LoRA updates can be rounded away when merged into bf16 weights.
+    # "bfloat16" halves memory. The pipeline's own model is unaffected.
+    dtype: str = "float32"
 
 
 @dataclass
@@ -322,6 +330,9 @@ class RunConfig:
             if self.elm.eta_schedule not in ("linear", "constant"):
                 raise ValueError("elm.eta_schedule must be 'linear' or 'constant', "
                                  f"got {self.elm.eta_schedule!r}")
+            if self.elm.dtype not in ("float32", "bfloat16"):
+                raise ValueError("elm.dtype must be 'float32' or 'bfloat16', "
+                                 f"got {self.elm.dtype!r}")
             if self.elm.lora_targets not in ("all", "mlp", "attn"):
                 raise ValueError("elm.lora_targets must be 'all', 'mlp' or 'attn', "
                                  f"got {self.elm.lora_targets!r}")
