@@ -150,18 +150,7 @@ def _identity_cols(cfg: RunConfig, concept: str, method_name: str) -> Dict[str, 
 
 
 def _hp_key(hp: Dict[str, Any], key_cols: List[str]) -> Tuple[Any, ...]:
-    out: List[Any] = []
-    for c in key_cols:
-        v = hp[c]
-        if any(c.startswith(p) for p in ("layer_", "k_features", "n_tokens_edited")):
-            out.append(int(v))
-        elif any(c.endswith(s) for s in ("_lo", "_hi", "_step", "_id")):
-            out.append(int(v))
-        elif c == "setting_name":
-            out.append(str(v))
-        else:
-            out.append(float(v))
-    return tuple(out)
+    return tuple(io.cast_key_cell(c, hp[c]) for c in key_cols)
 
 
 # ========================================================================== #

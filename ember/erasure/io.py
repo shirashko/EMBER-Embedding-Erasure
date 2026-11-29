@@ -150,13 +150,21 @@ _INT_COL_PREFIXES = ("layer_", "k_features", "n_tokens_edited")
 _INT_COL_SUFFIXES = ("_lo", "_hi", "_step", "_id")
 
 
-def _cast_key_cell(col: str, value: Any) -> Any:
-    """Cast a key cell to the right type so set lookups work after CSV round-trip."""
+# Key columns holding strings; every other non-int key column is a float.
+STR_KEY_COLUMNS = ("setting_name", "eta_schedule")
+
+
+def cast_key_cell(col: str, value: Any) -> Any:
+    """Cast a key cell to the right type so set lookups work after CSV round-trip.
+
+    Used both for rows read back from a CSV (``load_done_set``) and for the
+    cells a method enumerates (``pipeline._hp_key``), so the two always agree.
+    """
     if any(col.startswith(p) for p in _INT_COL_PREFIXES):
         return int(value)
     if any(col.endswith(s) for s in _INT_COL_SUFFIXES):
         return int(value)
-    if col == "setting_name":
+    if col in STR_KEY_COLUMNS:
         return str(value)
     return float(value)
 
@@ -184,7 +192,7 @@ def load_done_set(hp_csv: Path, key_cols: Sequence[str]) -> set:
             if pd.isna(v):
                 valid = False
                 break
-            tpl.append(_cast_key_cell(c, v))
+            tpl.append(cast_key_cell(c, v))
         if valid:
             done.add(tuple(tpl))
     return done
@@ -451,7 +459,7 @@ __all__ = [
     "method_dir_name", "run_root", "train_dir", "test_dir",
     "concept_dir", "baseline_dir",
     "read_csv_safe", "append_csv_row", "save_json_atomic",
-    "load_done_set",
+    "load_done_set", "cast_key_cell", "STR_KEY_COLUMNS",
     "MAX_HP_INVALID_RATE",
     "filter_viable_generation_rows", "resolve_hp_rank_metric",
     "pick_best_viable_hp_row",
