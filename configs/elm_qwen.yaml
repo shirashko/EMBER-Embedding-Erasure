@@ -1,0 +1,73 @@
+# ELM (Erasure of Language Memory) on Qwen3.5-2B (no EMBER embedding step: ELM alone).
+#
+# 57 cells: 3 layer bands x 2 LoRA ranks x 3 eta x 3 lr (eta ramped, released code)
+#   + 3 paper cells (rank 4, constant eta=500, each lr, first band).
+# LoRA scale alpha/r is fixed at 0.0625 (erase.py's rank 256 / alpha 16) for both
+# ranks, so the lr grid means the same update strength at rank 4 and 256.
+# Layer bands: [3,6] (paper's 4-7 of 32 rescaled to 24 layers), [2,5], [5,8];
+#   each band = 1 full-attention layer (3 or 7) + 3 Gated-DeltaNet layers.
+# Each cell loads a fresh working model, trains LoRA, merges it and evaluates.
+#
+# Fluency data is generated once per concept (frozen model) and cached under
+# elm.consistency_dir; every cell reuses it. To produce it on a separate job
+# first (recommended, it is the slowest part):
+#   python scripts/prepare_elm_consistency.py --config configs/elm_qwen.yaml \
+#       --concepts "Harry Potter"
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/elm_qwen.yaml \
+#       --train-eval mc --concepts "Harry Potter"
+
+method: elm
+model_name: Qwen/Qwen3.5-2B
+rank: 100               # NOT the LoRA rank; only sets results/elm/<model>/rank<R>/ (matches other methods)
+seed: 42
+topk: 15               # grid rows promoted to the validation stage
+run_tests_after_train: true
+features_source: local # ELM uses no EMBER features; 'local' skips downloading them
+
+ember_step:
+  enabled: false         # required: ELM runs without the embedding step
+
+elm:
+  eta_grid: [100.0, 500.0, 1000.0]
+  lr_grid: [1.0e-5, 5.0e-5, 2.0e-4]
+  lora_rank_grid: [4, 256]
+  layer_bands: null          # model presets (see ember/erasure/methods/elm.py)
+  eta_schedule: linear       # released code; "constant" = paper
+  lora_scale: 0.0625         # alpha/r for every rank (rank 4 -> alpha 0.25, 256 -> 16)
+  paper_cells: true          # + rank 4, constant eta=500, each lr, first band
+  paper_rank: 4
+  paper_eta: 500.0
+  lora_targets: all
+  top_k: 50
+  temperature: 1.2
+  erase_loss_scale: 1.0
+  retain_loss_scale: 1.0
+  consistence_loss_scale: 1.0
+  use_erase_soft_loss: true
+  use_retain_soft_loss: false
+  grad_accumulation_steps: 4
+  num_epochs: 8              # ~2.3k sentence passes, ~580 updates (RMU: 2.4k sentences)
+  min_len: 50
+  max_len: 700
+  consistency_gamma: 3.0
+  consistency_max_samples: 0
+  consistency_dir: data/elm_consistency
+  # Safe in parallel jobs (file lock + atomic write); set false to require the
+  # separate scripts/prepare_elm_consistency.py stage.
+  generate_consistency_if_missing: true
+
+eval:
+  alpaca: false
+  min_mmlu: 0.7
+  max_qa_acc: 0.6
+
+relearning:
+  enabled: true
+  max_paragraphs: 100
+  csv_path: data/relearn_paragraphs.json
+
+checkpoint:
+  enabled: true
+  root: unlearned_checkpoints
