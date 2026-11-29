@@ -182,54 +182,76 @@ def consistency_path(common: RunConfig, concept: str, delta_embed: float = 0.0) 
     return root / _safe_model_name(common.model_name) / name
 
 
+def _load_consistency(path: Path) -> List[Dict[str, str]]:
+    records = json.loads(path.read_text(encoding="utf-8"))["records"]
+    log.info("ELM: loaded %d consistency records <- %s", len(records), path)
+    return records
+
+
 def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concept: str,
                            forget: Sequence[str], *, delta_embed: float = 0.0) -> List[Dict[str, str]]:
     """Generate (or load) the cached fluency data for ``concept``.
 
     ``model`` must be the frozen model (no LoRA), with the embed edit already
     applied when ``delta_embed != 0``.
+
+    Safe for concurrent jobs on the same (model, concept, seed): an exclusive
+    lock on ``<file>.lock`` makes one job generate while the others wait and
+    then load, and the file is written via a temp file + ``os.replace`` so it
+    is never observed half-written.
     """
+    import fcntl
+    import os
     from trainscripts.elm_core import generate_consistency_data  # type: ignore
 
     path = consistency_path(common, concept, delta_embed)
     cfg = common.elm
     if path.is_file():
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        records = payload["records"]
-        log.info("ELM: loaded %d consistency records <- %s", len(records), path)
-        return records
+        return _load_consistency(path)
 
-    texts = list(forget)
-    if cfg.consistency_max_samples and cfg.consistency_max_samples > 0:
-        texts = texts[:cfg.consistency_max_samples]
-    desc = concept_description(concept, cfg.concept_descriptions)
-    log.info("ELM: generating %d consistency continuations (gamma=%g) for %r",
-             len(texts), cfg.consistency_gamma, concept)
-    model.eval()
-    t0 = time.time()
-    # elm_core.generate passes use_cache=True explicitly, so this is fast even
-    # though load_hf_model sets config.use_cache=False.
-    records = generate_consistency_data(
-        model, tokenizer, texts, desc, seed=int(common.seed),
-        min_len=cfg.min_len, gamma=cfg.consistency_gamma, action="erase")
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "model_name": common.model_name,
-        "concept": concept,
-        "concept_description": desc,
-        "seed": int(common.seed),
-        "delta_embed": float(delta_embed),
-        "gamma": float(cfg.consistency_gamma),
-        "min_len": int(cfg.min_len),
-        "max_len": int(cfg.max_len),
-        "neutral_path": str(common.neutral_path),
-        "elapsed_s": round(time.time() - t0, 1),
-        "records": records,
-    }
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    log.info("ELM: wrote %d consistency records -> %s (%.0fs)", len(records), path,
-             payload["elapsed_s"])
-    return records
+    with open(path.with_suffix(".lock"), "w") as lock_fh:
+        log.info("ELM: waiting for consistency-data lock %s", lock_fh.name)
+        fcntl.flock(lock_fh, fcntl.LOCK_EX)
+        try:
+            if path.is_file():  # another job generated it while we waited
+                return _load_consistency(path)
+
+            texts = list(forget)
+            if cfg.consistency_max_samples and cfg.consistency_max_samples > 0:
+                texts = texts[:cfg.consistency_max_samples]
+            desc = concept_description(concept, cfg.concept_descriptions)
+            log.info("ELM: generating %d consistency continuations (gamma=%g) for %r",
+                     len(texts), cfg.consistency_gamma, concept)
+            model.eval()
+            t0 = time.time()
+            # elm_core.generate passes use_cache=True explicitly, so this is fast
+            # even though load_hf_model sets config.use_cache=False.
+            records = generate_consistency_data(
+                model, tokenizer, texts, desc, seed=int(common.seed),
+                min_len=cfg.min_len, gamma=cfg.consistency_gamma, action="erase")
+            payload = {
+                "model_name": common.model_name,
+                "concept": concept,
+                "concept_description": desc,
+                "seed": int(common.seed),
+                "delta_embed": float(delta_embed),
+                "gamma": float(cfg.consistency_gamma),
+                "min_len": int(cfg.min_len),
+                "max_len": int(cfg.max_len),
+                "neutral_path": str(common.neutral_path),
+                "elapsed_s": round(time.time() - t0, 1),
+                "records": records,
+            }
+            tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                           encoding="utf-8")
+            os.replace(tmp, path)
+            log.info("ELM: wrote %d consistency records -> %s (%.0fs)", len(records), path,
+                     payload["elapsed_s"])
+            return records
+        finally:
+            fcntl.flock(lock_fh, fcntl.LOCK_UN)
 
 
 # --------------------------------------------------------------------------- #
@@ -250,20 +272,31 @@ class ELMMethod(Method):
     # ------------------------------------------------------------------ #
     def enumerate_hps(self, common: RunConfig) -> Iterable[Dict[str, Any]]:
         cfg = common.elm
-        for (lo, hi) in resolve_layer_bands(cfg, common.model_name):
+        bands = resolve_layer_bands(cfg, common.model_name)
+
+        def _cell(lo, hi, rank, eta, schedule, lr):
+            return {
+                "eta": float(eta),
+                "eta_schedule": str(schedule),
+                "lr": float(lr),
+                "lora_rank": int(rank),
+                # alpha / r is held at lora_scale for every rank.
+                "lora_alpha": float(cfg.lora_scale) * int(rank),
+                "layer_lo": int(lo),
+                "layer_hi": int(hi),
+                "num_epochs": int(cfg.num_epochs),
+            }
+
+        for (lo, hi) in bands:
             for rank in cfg.lora_rank_grid:
                 for eta in cfg.eta_grid:
                     for lr in cfg.lr_grid:
-                        yield {
-                            "eta": float(eta),
-                            "eta_schedule": str(cfg.eta_schedule),
-                            "lr": float(lr),
-                            "lora_rank": int(rank),
-                            "lora_alpha": int(cfg.lora_alpha),
-                            "layer_lo": int(lo),
-                            "layer_hi": int(hi),
-                            "num_epochs": int(cfg.num_epochs),
-                        }
+                        yield _cell(lo, hi, rank, eta, cfg.eta_schedule, lr)
+        # Paper setting (App. D: rank 4, constant eta = 500), paper-depth band.
+        if cfg.paper_cells and cfg.eta_schedule != "constant":
+            lo, hi = bands[0]
+            for lr in cfg.lr_grid:
+                yield _cell(lo, hi, cfg.paper_rank, cfg.paper_eta, "constant", lr)
 
     def hp_key_columns(self) -> List[str]:
         return ["delta_embed", "eta", "eta_schedule", "lr", "lora_rank",
@@ -328,7 +361,7 @@ class ELMMethod(Method):
         lo, hi = int(hp["layer_lo"]), int(hp["layer_hi"])
         lora_config = LoraConfig(
             r=int(hp["lora_rank"]),
-            lora_alpha=int(hp.get("lora_alpha", cfg.lora_alpha)),
+            lora_alpha=float(hp.get("lora_alpha", cfg.lora_scale * int(hp["lora_rank"]))),
             layers_to_transform=list(range(lo, hi + 1)),
             target_modules=lora_target_modules(common.model_name, cfg.lora_targets),
             lora_dropout=0.05,
@@ -354,7 +387,7 @@ class ELMMethod(Method):
             seed=int(common.seed),
         )
         desc = concept_description(concept, cfg.concept_descriptions)
-        log.info("ELM: train (eta=%g/%s lr=%g rank=%d alpha=%d layers=[%d,%d] "
+        log.info("ELM: train (eta=%g/%s lr=%g rank=%d alpha=%g layers=[%d,%d] "
                  "epochs=%d, %d forget texts) concept_desc=%r",
                  tcfg.eta, tcfg.eta_schedule, tcfg.lr, lora_config.r,
                  lora_config.lora_alpha, lo, hi, tcfg.num_epochs, len(self._forget), desc)

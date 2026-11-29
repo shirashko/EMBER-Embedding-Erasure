@@ -176,9 +176,9 @@ Feature lists: `data/pisces_concept_features_{gemma,llama}.json` (same for both 
 
 ---
 
-## ELM — 54 cells
+## ELM — 57 cells
 
-Configs: `configs/elm_{gemma,llama,qwen}.yaml` (`elm_ember_{gemma,llama}.yaml` add the EMBER step).
+Configs: `configs/elm_{gemma,llama,qwen}.yaml`.
 Method: Gandikota et al., *Erasing Conceptual Knowledge from Language Models*. The code is vendored at
 `external/ELM` (fork `shirashko/erasing-llm`, branch `ember`; the fixes are listed in `external/ELM/EMBER_CHANGES.md`).
 
@@ -189,7 +189,9 @@ Method: Gandikota et al., *Erasing Conceptual Knowledge from Language Models*. T
    seed)** and cached at `data/elm_consistency/<model>/<concept>_seed<S>.json`. Every cell, the
    validation stage and the final test reuse it. Run it ahead on its own job with
    `scripts/prepare_elm_consistency.py --config configs/elm_<model>.yaml --concepts ...`, or let the
-   first grid cell generate it (`elm.generate_consistency_if_missing: true`). This is the slowest
+   first grid cell generate it (`elm.generate_consistency_if_missing: true`). Concurrent jobs on the
+   same concept are safe: one generates under a file lock while the others wait and then load it,
+   and the file is written atomically. This is the slowest
    part: about 100–300 sampled tokens × 3 forward passes for each of the ~300 forget sentences.
 2. **Unlearning (per cell)**: fresh working model → LoRA on the band → ELM loss (erase + retain +
    fluency) → merge LoRA → evaluate. The teacher is the same model with its adapters disabled.
@@ -200,6 +202,7 @@ Method: Gandikota et al., *Erasing Conceptual Knowledge from Language Models*. T
 |-----------|--------|--------|
 | `layer_bands` | Gemma: `[3,6]`, `[2,5]`, `[5,8]` · Llama: `[4,7]`, `[2,5]`, `[6,9]` · Qwen: `[3,6]`, `[2,5]`, `[5,8]` | code default (`null` in YAML) |
 | `lora_rank_grid` | `4` (paper), `256` (released code) | YAML |
+| paper cells | rank 4, `eta_schedule: constant`, η = 500, each lr, first band only (`paper_cells: true`) | YAML |
 | `eta_grid` | `100`, `500`, `1000` | YAML |
 | `lr_grid` | `1e-5`, `5e-5`, `2e-4` | YAML |
 
@@ -208,20 +211,20 @@ Bands are inclusive `[lo, hi]`, with LoRA on layers `lo..hi`. The paper's best b
 use it rescaled by depth (`[3,6]`), plus one earlier band and one later band. On Qwen3.5, every band
 holds exactly one full-attention layer (3 or 7) and three Gated-DeltaNet layers.
 
-**Total:** `3 × 2 × 3 × 3 = 54`
+**Total:** `3 × 2 × 3 × 3 + 3 = 57`
 
 ### Fixed (not swept)
 
 | Parameter | Value | Note |
 |-----------|-------|------|
-| `eta_schedule` | `linear` | η ramps from 1 to η over token positions (released code); `constant` = paper |
-| `lora_alpha` | `16` | scale α/r = 4 at rank 4, 0.0625 at rank 256 |
+| `eta_schedule` | `linear` | η ramps from 1 to η over *each sentence's* tokens, so every sentence reaches η (released code); `constant` = paper |
+| `lora_scale` | `0.0625` | α/r held fixed across ranks (α = 0.25 at rank 4, 16 at rank 256 = erase.py), so one lr grid gives the same update strength at both ranks |
 | `lora_targets` | `all` | q/k/v/o + gate/up/down; on Qwen3.5 also `in_proj_qkv/z/b/a`, `out_proj` (DeltaNet) |
 | `top_k`, `temperature` | `50`, `1.2` | truncation of the erase target (released code) |
 | `erase/retain/consistence_loss_scale` | `1, 1, 1` | λ₁, λ₂, λ₃ |
 | `use_erase_soft_loss` / `use_retain_soft_loss` | `true` / `false` | released code defaults |
 | `grad_accumulation_steps` | `4` | batch size 1, as upstream |
-| `num_epochs` | `3` | passes over the ~300 forget sentences |
+| `num_epochs` | `8` | ~292 sentences × 8 ≈ 2.3k sentence passes, ≈ 580 optimizer steps (RMU sees 150 × 16 = 2.4k sentences). Upstream ran 9k passes / 2.25k steps over 700-char paragraphs; check erasure strength on one concept in the pilot. |
 | `min_len` / `max_len` | `50` / `700` chars | ELM's `prepare_prompts`: drop short texts, truncate long ones |
 | `consistency_gamma` | `3.0` | guidance scale for fluency data (released code) |
 

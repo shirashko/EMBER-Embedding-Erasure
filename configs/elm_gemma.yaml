@@ -1,6 +1,9 @@
 # ELM (Erasure of Language Memory) on Gemma-2-2b-it (no EMBER embedding step).
 #
-# 54-cell grid: 3 layer bands x 2 LoRA ranks x 3 eta x 3 lr.
+# 57 cells: 3 layer bands x 2 LoRA ranks x 3 eta x 3 lr (eta ramped, released code)
+#   + 3 paper cells (rank 4, constant eta=500, each lr, first band).
+# LoRA scale alpha/r is fixed at 0.0625 (erase.py's rank 256 / alpha 16) for both
+# ranks, so the lr grid means the same update strength at rank 4 and 256.
 # Layer bands: [3,6] (paper's 4-7 of 32 rescaled to 26 layers), [2,5], [5,8].
 # Each cell loads a fresh working model, trains LoRA, merges it and evaluates.
 #
@@ -16,12 +19,12 @@
 
 method: elm
 model_name: google/gemma-2-2b-it
-rank: 100
+rank: 100               # NOT the LoRA rank: EMBER feature rank; sets results/<method>/<model>/rank<R>/
 seed: 42
-topk: 15
+topk: 15               # grid rows promoted to the validation stage
 run_tests_after_train: true
 
-selection:
+selection:              # EMBER embedding-edit feature selection (ember_step only)
   ratio_thresh: 2.0
 
 ember_step:
@@ -33,7 +36,10 @@ elm:
   lora_rank_grid: [4, 256]
   layer_bands: null          # model presets (see ember/erasure/methods/elm.py)
   eta_schedule: linear       # released code; "constant" = paper
-  lora_alpha: 16
+  lora_scale: 0.0625         # alpha/r for every rank (rank 4 -> alpha 0.25, 256 -> 16)
+  paper_cells: true          # + rank 4, constant eta=500, each lr, first band
+  paper_rank: 4
+  paper_eta: 500.0
   lora_targets: all
   top_k: 50
   temperature: 1.2
@@ -43,12 +49,14 @@ elm:
   use_erase_soft_loss: true
   use_retain_soft_loss: false
   grad_accumulation_steps: 4
-  num_epochs: 3
+  num_epochs: 8              # ~2.3k sentence passes, ~580 updates (RMU: 2.4k sentences)
   min_len: 50
   max_len: 700
   consistency_gamma: 3.0
   consistency_max_samples: 0
   consistency_dir: data/elm_consistency
+  # Safe in parallel jobs (file lock + atomic write); set false to require the
+  # separate scripts/prepare_elm_consistency.py stage.
   generate_consistency_if_missing: true
 
 eval:

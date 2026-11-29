@@ -153,20 +153,29 @@ class PISCESGridConfig:
 class ELMGridConfig:
     """Grid config for ELM (Gandikota et al., erasing-llm; external/ELM).
 
-    Grid axes: layer band x LoRA rank x eta x lr. Everything else is fixed per
-    run. Defaults follow the released erase.py unless noted.
+    Main grid: layer band x LoRA rank x eta x lr (eta_schedule fixed). Plus,
+    when ``paper_cells`` is on, the paper's setting (rank ``paper_rank``,
+    constant eta = ``paper_eta``) x lr in the first (paper-depth) band.
+    Defaults follow the released erase.py unless noted.
     """
     eta_grid: List[float] = field(default_factory=lambda: [100.0, 500.0, 1000.0])
     lr_grid: List[float] = field(default_factory=lambda: [1e-5, 5e-5, 2e-4])
-    # 4 = paper (App. D); 256 = erase.py default. lora_alpha is fixed, so the
-    # LoRA scale alpha/r differs between them (4 vs 0.0625).
+    # 4 = paper (App. D); 256 = erase.py default.
     lora_rank_grid: List[int] = field(default_factory=lambda: [4, 256])
+    # LoRA update scale alpha/r, held fixed across ranks so one lr grid means
+    # the same update strength at every rank (lora_alpha = lora_scale * r).
+    # 0.0625 = erase.py's rank 256 / alpha 16; rank 4 then uses alpha 0.25.
+    lora_scale: float = 0.0625
     # Inclusive [lo, hi] bands; null = the model's three presets (methods/elm.py).
     layer_bands: Optional[List[List[int]]] = None
     # "linear": eta ramps 1 -> eta over token positions (erase.py).
     # "constant": eta at every position (paper).
     eta_schedule: str = "linear"
-    lora_alpha: int = 16
+    # Extra cells with the paper's setting: rank paper_rank, constant eta =
+    # paper_eta, every lr in lr_grid, first band only.
+    paper_cells: bool = True
+    paper_rank: int = 4
+    paper_eta: float = 500.0
     # "all" = attn + MLP (+ DeltaNet projections on Qwen3.5); "mlp"; "attn".
     lora_targets: str = "all"
     top_k: int = 50             # 0 disables the top-k truncation of the target
@@ -177,7 +186,9 @@ class ELMGridConfig:
     use_erase_soft_loss: bool = True
     use_retain_soft_loss: bool = False
     grad_accumulation_steps: int = 4
-    num_epochs: int = 3
+    # ~292 forget sentences x 8 epochs ~ 2.3k sentence passes (RMU: 150
+    # batches x 16 = 2.4k), i.e. ~580 optimizer steps at accumulation 4.
+    num_epochs: int = 8
     # Text filtering as in ELM's prepare_prompts: drop len <= min_len chars,
     # truncate to max_len chars.
     min_len: int = 50
