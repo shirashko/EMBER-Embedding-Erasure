@@ -331,6 +331,53 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
 # Stage 2: unlearning                                                         #
 # --------------------------------------------------------------------------- #
 
+@torch.no_grad()
+def update_survival(peft_model: Any, target_dtype: torch.dtype) -> Dict[str, float]:
+    """How much of the merged LoRA update survives casting to ``target_dtype``.
+
+    Per adapted module, with W the base weight and dW = scale * B @ A the
+    LoRA update (both in the training dtype):
+
+        survival = ||cast(W + dW) - W|| / ||dW||
+
+    1.0 means the cast keeps the update intact, 0.0 that bf16 rounding removes
+    it completely. ``changed`` is the fraction of weight elements the cast
+    actually moves away from W. Call before ``merge_and_unload``.
+    """
+    from peft.tuners.lora import LoraLayer
+
+    ratios: List[float] = []
+    changed: List[float] = []
+    num_sq = den_sq = 0.0
+    for module in peft_model.modules():
+        if not isinstance(module, LoraLayer):
+            continue
+        for adapter in module.active_adapters:
+            if adapter not in module.lora_A:
+                continue
+            w = module.get_base_layer().weight.float()
+            dw = module.get_delta_weight(adapter).float()
+            kept = (w + dw).to(target_dtype).float() - w
+            den = float(dw.norm())
+            if den == 0.0:
+                continue
+            num = float(kept.norm())
+            ratios.append(num / den)
+            changed.append(float((kept != 0).float().mean()))
+            num_sq += num * num
+            den_sq += den * den
+    if not ratios:
+        return {}
+    ratios_t = torch.tensor(ratios)
+    return {
+        "modules": float(len(ratios)),
+        "min": float(ratios_t.min()),
+        "median": float(ratios_t.median()),
+        "overall": (num_sq ** 0.5) / (den_sq ** 0.5),
+        "changed_median": float(torch.tensor(changed).median()),
+    }
+
+
 class ELMMethod(Method):
     """ELM: self-classifier-guided LoRA unlearning (HF, fine-tuning)."""
 
@@ -478,7 +525,20 @@ class ELMMethod(Method):
                                     desc, tcfg, consistency_data=consistency)
         log.info("ELM: mean losses %s", {k: round(v, 4) for k, v in losses.items()})
 
-        merged = peft_model.merge_and_unload()
+        # Train, teach and merge in elm.dtype; evaluate, relearn and save in the
+        # pipeline model's dtype (bf16), like every other method.
+        eval_dtype = hf_model.dtype
+        if next(peft_model.parameters()).dtype != eval_dtype:
+            s = update_survival(peft_model, eval_dtype)
+            if s:
+                log.info("ELM: LoRA update surviving the cast %s -> %s over %d modules: "
+                         "min %.4f, median %.4f, overall %.4f; median fraction of "
+                         "weights changed %.4f",
+                         cfg.dtype, eval_dtype, int(s["modules"]), s["min"],
+                         s["median"], s["overall"], s["changed_median"])
+        else:
+            log.info("ELM: merge already in %s; no cast needed", eval_dtype)
+        merged = peft_model.merge_and_unload().to(eval_dtype)
         merged.eval()
         self._working_model = merged
         info.update({

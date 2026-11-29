@@ -224,7 +224,7 @@ training commands.
 |-----------|-------|------|
 | `eta_schedule` | `linear` | η ramps from 1 to η over *each sentence's* tokens, so every sentence reaches η (released code); `constant` = paper |
 | `lora_alpha` | `16` | Same α for every cell, so α/r = 4 at rank 4 and 0.0625 at rank 256. This is the released code's default (`erase.py --lora_alpha 16`, independent of `--lora_rank`). The paper does not state α. |
-| `dtype` | `float32` | ELM's working model, which is also the frozen teacher and what the LoRA is merged into, plus fluency-data sampling. Released code's default (`erase.py --dtype float32`). `bfloat16` halves memory, but η amplifies bf16 rounding in the teacher logits, and small LoRA updates can be rounded away in the merge. Llama-3.1-8B in fp32 needs an 80 GB GPU. |
+| `dtype` | `float32` | ELM's working model, which is also the frozen teacher and what the LoRA is merged into, plus fluency-data sampling. Released code's default (`erase.py --dtype float32`). `bfloat16` halves memory, but η amplifies bf16 rounding in the teacher logits. The merged model is then cast to the pipeline's dtype (bf16) for evaluation, relearning and the checkpoint, like every other method. Each cell logs how much of the LoRA update survives that cast. Llama-3.1-8B in fp32 needs an 80 GB GPU for training. |
 | `lora_targets` | `all` | q/k/v/o + gate/up/down; on Qwen3.5 also `in_proj_qkv/z/b/a`, `out_proj` (DeltaNet) |
 | `top_k`, `temperature` | `50`, `1.2` | truncation of the erase target (released code) |
 | `erase/retain/consistence_loss_scale` | `1, 1, 1` | λ₁, λ₂, λ₃ |

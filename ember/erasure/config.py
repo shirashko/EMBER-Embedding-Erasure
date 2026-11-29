@@ -208,7 +208,10 @@ class ELMGridConfig:
     # (100-1000) multiplies the expert-novice log-prob difference, so bf16
     # rounding in the teacher logits is amplified into the target, and small
     # LoRA updates can be rounded away when merged into bf16 weights.
-    # "bfloat16" halves memory. The pipeline's own model is unaffected.
+    # "bfloat16" halves memory. The merged model is then cast to the pipeline
+    # model's dtype (bf16) for evaluation, relearning and the saved checkpoint,
+    # like every other method; the share of the update that survives the cast
+    # is logged per cell.
     dtype: str = "float32"
 
 
