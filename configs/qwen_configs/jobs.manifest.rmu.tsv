@@ -1,0 +1,11 @@
+kind	target	concept	train_eval	features_source	args
+config	configs/rmu_qwen.yaml	Ancient Rome	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Golf	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Culture of Greece	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Uranium	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Cannabis	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Baseball	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Gambling	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/rmu_qwen.yaml	Republic of Ireland	mc	local	--skip-llm-judge

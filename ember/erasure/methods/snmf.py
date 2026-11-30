@@ -38,15 +38,19 @@ GEMMA_LAYER_RANGES_OUT: List[Tuple[int, int]] = [(0, 8), (9, 17), (13, 25)]
 LLAMA_LAYER_RANGES_IN: List[Tuple[int, int]]  = [(0, 31), (0, 10), (0, 16)]
 LLAMA_LAYER_RANGES_OUT: List[Tuple[int, int]] = [(0, 10), (11, 21), (16, 31)]
 
+QWEN_LAYER_RANGES_IN: List[Tuple[int, int]]  = [(0, 23), (0, 7), (0, 12)]
+QWEN_LAYER_RANGES_OUT: List[Tuple[int, int]] = [(0, 7), (8, 16), (12, 23)]
 
 
 LAYER_RANGES_IN = {
     "gemma": GEMMA_LAYER_RANGES_IN,
     "llama": LLAMA_LAYER_RANGES_IN,
+    "qwen": QWEN_LAYER_RANGES_IN,
 }
 LAYER_RANGES_OUT = {
     "gemma": GEMMA_LAYER_RANGES_OUT,
     "llama": LLAMA_LAYER_RANGES_OUT,
+    "qwen": QWEN_LAYER_RANGES_OUT,
 }
 
 

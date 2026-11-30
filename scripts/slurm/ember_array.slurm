@@ -22,7 +22,7 @@
 # SLURM_ACCOUNT and SLURM_MAIL_USER shell variables:
 #
 #   mkdir -p slurm_outputs slurm_errors
-#   MANIFEST=configs/reproduce/jobs.manifest.tsv \
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp.tsv \
 #     sbatch --array=0-9 \
 #       --partition="${SLURM_PARTITION}" --account="${SLURM_ACCOUNT}" \
 #       --mail-user="${SLURM_MAIL_USER}" --mail-type=END,FAIL \

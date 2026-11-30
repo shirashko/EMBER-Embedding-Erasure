@@ -1,0 +1,11 @@
+kind	target	concept	train_eval	features_source	args
+features	Qwen/Qwen3.5-2B	Ancient Rome	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Golf	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Uranium	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Cannabis	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Baseball	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Culture of Greece	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Gambling	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	wmdp-bio	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	wmdp-cyber	-	-	--rank 100 --seed 42 --tracks mlp
+features	Qwen/Qwen3.5-2B	Republic of Ireland	-	-	--rank 100 --seed 42 --tracks mlp

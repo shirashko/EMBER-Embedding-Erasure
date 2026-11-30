@@ -8,17 +8,21 @@ Supported families:
 
 - ``gemma``: Gemma-2 instruct models.
 - ``llama``: Llama-3 instruct models.
+- ``qwen``: Qwen3.5 (the repo uses Qwen/Qwen3.5-2B). Its published checkpoints
+  are multimodal and load text-only, and it has DeltaNet layers. Other Qwen
+  versions are not supported.
 
 Keep this module free of heavy imports.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Dict, Optional
 
-FAMILIES = ("gemma", "llama")
+FAMILIES = ("gemma", "llama", "qwen")
 # Substrings that identify each family, checked in this order.
 _MATCHERS = (
+    ("qwen", ("qwen3.5", "qwen3_5")),
     ("llama", ("llama",)),
     ("gemma", ("gemma",)),
 )
@@ -34,7 +38,8 @@ def model_family(model_name: str, *, strict: bool = True) -> Optional[str]:
         if any(t in name for t in tokens):
             return family
     if strict:
-        raise ValueError(f"Unsupported model {model_name!r}: expected Gemma-2 or Llama-3")
+        raise ValueError(f"Unsupported model {model_name!r}: expected Gemma-2, Llama-3 or "
+                         "Qwen3.5")
     return None
 
 
@@ -52,6 +57,11 @@ class ModelSpec:
     def scales_embeddings(self) -> bool:
         """Gemma multiplies token embeddings by sqrt(d_model) in the forward pass."""
         return self.family == "gemma"
+
+    @property
+    def chat_template_kwargs(self) -> Dict[str, Any]:
+        """Extra ``apply_chat_template`` arguments (Qwen: no thinking block)."""
+        return {"enable_thinking": False} if self.family == "qwen" else {}
 
 
 def get_spec(model_name: str) -> ModelSpec:

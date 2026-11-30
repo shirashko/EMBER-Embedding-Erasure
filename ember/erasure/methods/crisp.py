@@ -52,11 +52,19 @@ LLAMA_LAYER_RANGES: List[Tuple[int, int, int]] = [
     (5, 29, 2),
     (4, 28, 2),
 ]
+# Qwen3.5-2B: 24 layers. Same mid-depth bands as Gemma, capped at layer 23.
+QWEN_LAYER_RANGES: List[Tuple[int, int, int]] = [
+    (4, 14, 2),
+    (5, 15, 2),
+    (4, 20, 2),
+    (5, 21, 2),
+]
 
 
 LAYER_RANGES = {
     "gemma": GEMMA_LAYER_RANGES,
     "llama": LLAMA_LAYER_RANGES,
+    "qwen": QWEN_LAYER_RANGES,
 }
 
 
@@ -93,7 +101,7 @@ def _load_coherency_prompts(concept_name: str) -> List[str]:
 def _download_saes_once(model_name: str, layer_ranges: List[Tuple[int, int, int]],
                         sae_cache: str) -> None:
     """Fetch any missing SAE checkpoints to ``external/CRISP/crisp/<sae_cache>/``."""
-    JumpReLUSAE, TopkSae = external.crisp_sae_classes()
+    JumpReLUSAE, QwenScopeTopkSae, TopkSae = external.crisp_sae_classes()
 
     all_layers = sorted({L for (lo, hi, st) in layer_ranges
                          for L in range(lo, hi + 1, st)})
@@ -111,7 +119,8 @@ def _download_saes_once(model_name: str, layer_ranges: List[Tuple[int, int, int]
             os.environ["HF_HOME"] = str(writable)
             os.environ["HUGGINGFACE_HUB_CACHE"] = str(writable / "hub")
 
-    sae_class = {"gemma": JumpReLUSAE, "llama": TopkSae}[model_family(model_name)]
+    sae_class = {"gemma": JumpReLUSAE, "llama": TopkSae,
+                 "qwen": QwenScopeTopkSae}[model_family(model_name)]
     for layer in all_layers:
         layer_path = cache_dir / f"layer_{layer}"
         if _layer_cache_valid(layer_path):
@@ -121,7 +130,10 @@ def _download_saes_once(model_name: str, layer_ranges: List[Tuple[int, int, int]
 
 
 def _resolve_sae_cache(model_name: str, configured: str) -> str:
-    if model_family(model_name) == "llama" and configured == "gemma_sae_cache":
+    family = model_family(model_name)
+    if family == "qwen":
+        return "qwen_sae_cache"
+    if family == "llama" and configured == "gemma_sae_cache":
         return "llama_sae_cache"
     return configured
 
@@ -299,6 +311,9 @@ class CRISPMethod(Method):
         )
         log.info("CRISP: unlearn_lora (k=%d alpha=%g lr=%g range=%s)",
                  hp["k_features"], hp["alpha"], hp["lr"], layer_range)
+        # Qwen3.5 DeltaNet state must not be cached while LoRA backprop runs.
+        if model_family(common.model_name) == "qwen":
+            self._crisp.model.config.use_cache = False
         with torch.enable_grad():
             unlearn_lora(crisp=self._crisp,
                          text_target=self._forget,

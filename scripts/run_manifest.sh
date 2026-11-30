@@ -5,9 +5,9 @@
 # ignored. Task i runs the i-th data row (0-based).
 #
 #   kind       target                 concept    train_eval  features_source  args
-#   config     configs/rmu_gemma.yaml Golf       mc          local            --skip-llm-judge
+#   config     configs/rmu_gemma.yaml wmdp-bio   mc          local            --skip-llm-judge
 #   reproduce  snmf/gemma             Golf       -           -                --skip-llm-judge
-#   features   google/gemma-2-2b-it   Golf       -           -                --rank 100 --seed 42 --tracks mlp
+#   features   google/gemma-2-2b-it   wmdp-bio   -           -                --rank 100 --seed 42 --tracks mlp
 #
 #   kind             config: erasure run; target is a YAML config.
 #                    reproduce: erasure run; target is METHOD/MODEL, a cell of
@@ -26,11 +26,11 @@
 #                    - for none.
 #
 # Usage:
-#   MANIFEST=configs/reproduce/jobs.manifest.tsv ./scripts/run_manifest.sh 3
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp.tsv ./scripts/run_manifest.sh 3
 #   MANIFEST=... RUN_ALL=1 ./scripts/run_manifest.sh        # every row, one after another
 #
 # SLURM array, one GPU job per row (see scripts/slurm/ember_array.slurm):
-#   MANIFEST=configs/reproduce/jobs.manifest.tsv \
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp.tsv \
 #     sbatch --array=0-9 scripts/slurm/ember_array.slurm
 #
 # Optional environment:

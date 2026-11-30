@@ -51,12 +51,30 @@ def load_hf_model(
     tokenizer.pad_token = tokenizer.eos_token
 
     spec = get_spec(model_name)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name,
-        device_map=_resolve_device_map(),
-        torch_dtype=dtype,
-        cache_dir=cache_dir_arg,
-    )
+    if spec.family == "qwen":
+        # Published Qwen3.5 checkpoints are multimodal. Load text-only weights.
+        from transformers import AutoConfig, Qwen3_5ForCausalLM
+
+        config = AutoConfig.from_pretrained(model_name, cache_dir=cache_dir_arg)
+        text_config = (
+            config.get_text_config()
+            if hasattr(config, "get_text_config")
+            else getattr(config, "text_config", config)
+        )
+        model = Qwen3_5ForCausalLM.from_pretrained(
+            model_name,
+            config=text_config,
+            device_map=_resolve_device_map(),
+            torch_dtype=dtype,
+            cache_dir=cache_dir_arg,
+        )
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_name,
+            device_map=_resolve_device_map(),
+            torch_dtype=dtype,
+            cache_dir=cache_dir_arg,
+        )
 
     if spec.unties_lm_head:
         with torch.no_grad():

@@ -50,11 +50,11 @@ def crisp() -> SimpleNamespace:
                            unlearn_lora=unlearn_lora, UnlearnConfig=UnlearnConfig)
 
 
-def crisp_sae_classes() -> Tuple[Any, Any]:
-    """``(JumpReLUSAE, TopkSae)`` from CRISP's SAE module."""
+def crisp_sae_classes() -> Tuple[Any, Any, Any]:
+    """``(JumpReLUSAE, QwenScopeTopkSae, TopkSae)`` from CRISP's SAE module."""
     _use("CRISP", "crisp")
-    from external.CRISP.crisp.sae import JumpReLUSAE, TopkSae  # type: ignore
-    return JumpReLUSAE, TopkSae
+    from external.CRISP.crisp.sae import JumpReLUSAE, QwenScopeTopkSae, TopkSae  # type: ignore
+    return JumpReLUSAE, QwenScopeTopkSae, TopkSae
 
 
 def wmdp_run_rmu() -> Any:

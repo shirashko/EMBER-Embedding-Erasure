@@ -44,14 +44,30 @@ LLAMA_UPDATE_SETTINGS: List[UpdateSetting] = [
     ("S3_lid11_L91011", 11, [9, 10, 11]),
 ]
 
+QWEN_UPDATE_SETTINGS: List[UpdateSetting] = [
+    # UPDATE BAND 1: Layer 5: DeltaNet, Layer 6: DeltaNet, Layer 7: Attention (the steering layer where the loss is computed).
+    # Architecture Mix: Disrupts 2 linear layers before evaluating on an attention layer.
+    ("S1_lid7_L567",     7,  [5, 6, 7]),
+
+    # UPDATE BAND 2: Layer 7: Attention, Layer 8: DeltaNet, Layer 9: DeltaNet (the steering layer where the loss is computed)
+    # Architecture Mix: Modifies an attention layer and carries the noise into 2 linear layers.
+    ("S2_lid9_L789",     9,  [7, 8, 9]),
+
+    # UPDATE BAND 3: Layer 9: DeltaNet, Layer 10: DeltaNet, Layer 11: Attention (the steering layer where the loss is computed)
+    # Architecture Mix: Identical structure to S1 (disrupts 2 linear layers before evaluating on an attention layer).
+    ("S3_lid11_L91011", 11, [9, 10, 11]),
+]
+
 
 UPDATE_SETTINGS = {
     "gemma": GEMMA_UPDATE_SETTINGS,
     "llama": LLAMA_UPDATE_SETTINGS,
+    "qwen": QWEN_UPDATE_SETTINGS,
 }
 DEFAULT_ALPHAS = {
     "gemma": [10.0, 30.0, 50.0, 100.0],
     "llama": [30.0, 50.0, 100.0, 300.0],
+    "qwen": [30.0, 50.0, 100.0, 300.0],
 }
 
 
