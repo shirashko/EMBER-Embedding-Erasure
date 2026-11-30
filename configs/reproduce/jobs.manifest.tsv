@@ -1,0 +1,41 @@
+kind	target	concept	train_eval	features_source	args
+reproduce	crisp/gemma	Baseball	mc	-	-
+reproduce	crisp/gemma	Cannabis	mc	-	-
+reproduce	crisp/gemma	Culture of Greece	mc	-	-
+reproduce	crisp/gemma	Gambling	mc	-	-
+reproduce	crisp/llama	Baseball	mc	-	-
+reproduce	crisp/llama	Cannabis	mc	-	-
+reproduce	crisp/llama	Culture of Greece	mc	-	-
+reproduce	crisp/llama	Gambling	mc	-	-
+reproduce	pisces/gemma	Baseball	open	-	-
+reproduce	pisces/gemma	Cannabis	open	-	-
+reproduce	pisces/gemma	Culture of Greece	open	-	-
+reproduce	pisces/gemma	Gambling	open	-	-
+reproduce	pisces/llama	Baseball	open	-	-
+reproduce	pisces/llama	Cannabis	open	-	-
+reproduce	pisces/llama	Culture of Greece	open	-	-
+reproduce	pisces/llama	Gambling	open	-	-
+reproduce	rmu/gemma	Baseball	mc	-	-
+reproduce	rmu/gemma	Cannabis	mc	-	-
+reproduce	rmu/gemma	Culture of Greece	mc	-	-
+reproduce	rmu/gemma	Gambling	mc	-	-
+reproduce	rmu/llama	Baseball	mc	-	-
+reproduce	rmu/llama	Cannabis	mc	-	-
+reproduce	rmu/llama	Culture of Greece	mc	-	-
+reproduce	rmu/llama	Gambling	mc	-	-
+reproduce	snmf/gemma	Baseball	mc	-	-
+reproduce	snmf/gemma	Cannabis	mc	-	-
+reproduce	snmf/gemma	Culture of Greece	mc	-	-
+reproduce	snmf/gemma	Gambling	mc	-	-
+reproduce	snmf/llama	Baseball	mc	-	-
+reproduce	snmf/llama	Cannabis	mc	-	-
+reproduce	snmf/llama	Culture of Greece	mc	-	-
+reproduce	snmf/llama	Gambling	mc	-	-
+reproduce	crisp/gemma	Republic of Ireland	mc	-	-
+reproduce	pisces/gemma	Republic of Ireland	open	-	-
+reproduce	rmu/gemma	Republic of Ireland	mc	-	-
+reproduce	snmf/gemma	Republic of Ireland	mc	-	-
+reproduce	crisp/llama	Republic of Ireland	mc	-	-
+reproduce	pisces/llama	Republic of Ireland	open	-	-
+reproduce	rmu/llama	Republic of Ireland	mc	-	-
+reproduce	snmf/llama	Republic of Ireland	mc	-	-

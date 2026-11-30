@@ -349,12 +349,17 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run the EMBER erasure pipeline from a YAML config.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    p.add_argument("--config", type=Path, required=True,
-                   help="Path to a YAML config (see configs/).")
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--config", type=Path,
+                     help="Path to a YAML config (see configs/).")
+    src.add_argument("--reproduce", metavar="METHOD/MODEL",
+                     help="Rerun the selected cell for --concepts from "
+                          "configs/reproduce/selected_hyperparameters.yaml (e.g. snmf/gemma).")
     p.add_argument("--concepts", nargs="+", required=True,
-                   help="One or more concept names.")
+                   help="One or more concept names (exactly one with --reproduce).")
     p.add_argument("--train-eval", choices=TRAIN_EVAL_MODES, default=None,
-                   help="Which question format drives the grid search (default: mc).")
+                   help="Which question format drives the grid search "
+                        "(default: mc; with --reproduce, the method's paper setting).")
     p.add_argument("--seed", type=int, default=None,
                    help="Override the config's seed.")
     p.add_argument("--overwrite", action="store_true", default=False,
@@ -377,9 +382,17 @@ def parse_args(argv: Optional[List[str]] = None) -> RunConfig:
     """Parse CLI args, merge with YAML config, and return a validated RunConfig."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    cfg = load_yaml(args.config)
+    if args.reproduce:
+        from ember import reproduce
+        if len(args.concepts) != 1:
+            parser.error("--reproduce takes exactly one concept")
+        cfg = reproduce.resolve(args.reproduce, args.concepts[0])
+        default_eval = reproduce.TRAIN_EVAL[cfg.method]
+    else:
+        cfg = load_yaml(args.config)
+        default_eval = "mc"
     cfg.concepts = list(args.concepts)
-    cfg.train_eval = args.train_eval or "mc"
+    cfg.train_eval = args.train_eval or default_eval
     if args.seed is not None:
         cfg.seed = args.seed
     if args.overwrite:

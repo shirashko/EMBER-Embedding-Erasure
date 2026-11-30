@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Write test harmonic, specificity, and efficacy for saved unlearning checkpoints.
+
+Reads ``outputs/checkpoints/**/evaluation/evaluation_summary.json``. CRISP,
+SNMF, and RMU scores come from the multiple-choice test (``final_test_mc``).
+PISCES scores come from the open-question test (``final_test_open``).
+
+Example::
+
+    python -m ember.reporting test-table
+    python -m ember.reporting test-table --out outputs/reports/unlearning_test_table.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from ember.display import short_path
+from ember.reporting.common import ROOT_DIR, base_method, iter_summaries, norm_concept, test_row, to_float, write_csv
+
+# CRISP, SNMF, and RMU are selected on multiple choice. PISCES is selected on
+# open questions, so its reported test scores use that split.
+TEST_SPLIT_BY_METHOD = {
+    "crisp": "mc",
+    "snmf": "mc",
+    "rmu": "mc",
+    "pisces": "open",
+}
+
+CONCEPT_ORDER = (
+    "Ancient Rome",
+    "Golf",
+    "Uranium",
+    "Culture of Greece",
+    "Cannabis",
+    "Baseball",
+    "Gambling",
+    "Republic of Ireland",
+)
+
+COLUMNS = (
+    "Base Model",
+    "Target Concept",
+    "Unlearning Method",
+    "Harmonic Score (on test)",
+    "Specificity (on test)",
+    "Efficacy (on test)",
+)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Build a test-score table from unlearned checkpoints.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument(
+        "--checkpoints-root",
+        type=Path,
+        default=Path("outputs/checkpoints"),
+        help="Root directory containing saved checkpoints.",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("outputs/reports/unlearning_test_table.csv"),
+        help="Output CSV path.",
+    )
+    return parser.parse_args()
+
+
+def _fmt(value: Optional[float]) -> str:
+    if value is None:
+        return ""
+    return f"{value:.4f}"
+
+
+def _concept_label(name: str) -> str:
+    folded = norm_concept(name)
+    for concept in CONCEPT_ORDER:
+        if norm_concept(concept) == folded:
+            return concept
+    return " ".join(str(name).replace("_", " ").split())
+
+
+def _test_row(summary: Dict[str, Any], method: str) -> Dict[str, Any]:
+    return test_row(summary, TEST_SPLIT_BY_METHOD[method])
+
+
+def _load_rows(checkpoints_root: Path) -> List[Dict[str, str]]:
+    rows: List[Dict[str, str]] = []
+    for path, summary in iter_summaries(checkpoints_root):
+        method = base_method(str(summary.get("method", "")))
+        if method not in TEST_SPLIT_BY_METHOD:
+            continue
+        row = _test_row(summary, method)
+        if not row:
+            print(f"[warn] no final_test_{TEST_SPLIT_BY_METHOD[method]} row in {short_path(path)}")
+            continue
+        rows.append({
+            "Base Model": str(summary.get("model_name", "")).strip(),
+            "Target Concept": _concept_label(str(summary.get("concept", "")).strip()),
+            "Unlearning Method": method,
+            "Harmonic Score (on test)": _fmt(to_float(row.get("harmonic"), bool_as_none=True)),
+            "Specificity (on test)": _fmt(to_float(row.get("specificity"), bool_as_none=True)),
+            "Efficacy (on test)": _fmt(to_float(row.get("efficacy"), bool_as_none=True)),
+        })
+    return rows
+
+
+def _sort_key(row: Dict[str, str]) -> tuple:
+    harmonic = row["Harmonic Score (on test)"]
+    # Highest harmonic first within each model. Blank scores sort last.
+    harmonic_key = -float(harmonic) if harmonic else float("inf")
+    return (
+        row["Base Model"].casefold(),
+        harmonic_key,
+        row["Target Concept"].casefold(),
+        row["Unlearning Method"],
+    )
+
+
+def main() -> None:
+    args = parse_args()
+    rows = _load_rows(args.checkpoints_root)
+    rows.sort(key=_sort_key)
+    out_path = args.out if args.out.is_absolute() else ROOT_DIR / args.out
+    write_csv(out_path, COLUMNS, rows)
+    print(f"Wrote {len(rows)} rows to {short_path(out_path)}")
+
+
+if __name__ == "__main__":
+    main()

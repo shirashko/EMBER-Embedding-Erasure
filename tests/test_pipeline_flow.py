@@ -248,6 +248,18 @@ class PipelineFlowTest(unittest.TestCase):
         self.assertIn("delta_embed", grid.columns)
         self.assertTrue((grid["delta_embed"] == 0.5).all())
 
+    def test_reporting_reads_new_summaries(self):
+        from ember.reporting import __main__ as reporting
+        paths = self.run_pipeline()
+        out = Path(self._td.name) / "out"
+        ckpt_root = str(paths.checkpoint_base.parent.parent)
+        reporting.main(["summary", "--checkpoints-root", ckpt_root, "--out", str(out / "s.csv")])
+        reporting.main(["test-table", "--checkpoints-root", ckpt_root, "--out", str(out / "t.csv")])
+        s = pd.read_csv(out / "s.csv")
+        self.assertEqual(len(s), 1)
+        t = pd.read_csv(out / "t.csv")
+        self.assertAlmostEqual(float(t["Harmonic Score (on test)"].iloc[0]), 0.8, places=3)
+
     def test_appending_to_an_older_csv_follows_its_header(self):
         from ember.erasure import io
         p = Path(self._td.name) / "old.csv"
