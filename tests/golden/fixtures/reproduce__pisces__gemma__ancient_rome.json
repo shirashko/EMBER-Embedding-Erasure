@@ -1,0 +1,192 @@
+{
+ "cells": [
+  {
+   "k_pisces": 0.8,
+   "ratio_thresh": 2.0,
+   "value_pisces": 10.0
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "k_pisces",
+    "value_pisces",
+    "ratio_thresh",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "k_pisces",
+    "value_pisces",
+    "ratio_thresh",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "k_pisces",
+   "value_pisces",
+   "ratio_thresh",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "k_pisces",
+   "value_pisces"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "k_pisces",
+   "value_pisces",
+   "ratio_thresh",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "reproduce:pisces/gemma/Ancient Rome",
+ "data": {},
+ "keys": [
+  [
+   0.8,
+   10.0
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/checkpoints/pisces/google_gemma-2-2b-it/Golf",
+  "ember_cache": "outputs/results/ember/google_gemma-2-2b-it/rank100/seed42/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42",
+  "test_dir": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42/test_mc",
+  "train_dir": "outputs/results/pisces/google_gemma-2-2b-it/rank100/seed42/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": null,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": null,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0
+  },
+  "features_source": "local",
+  "final_test_only": false,
+  "hp_selection": {
+   "max_invalid_rate": 0.2
+  },
+  "method": "pisces",
+  "model_name": "google/gemma-2-2b-it",
+  "output_root": "outputs",
+  "overwrite": false,
+  "pisces": {
+   "features_json": null,
+   "ks": [
+    0.8
+   ],
+   "values": [
+    10.0
+   ]
+  },
+  "rank": 100,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "run_tests_after_train": true,
+  "seed": 42,
+  "topk": 1,
+  "train_eval": "mc"
+ }
+}

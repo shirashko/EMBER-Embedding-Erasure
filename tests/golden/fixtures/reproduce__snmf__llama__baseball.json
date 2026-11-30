@@ -1,0 +1,261 @@
+{
+ "cells": [
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 4.0,
+   "delta_out": 4.0,
+   "feature_source": "all",
+   "layer_hi_in": 16,
+   "layer_hi_out": 10,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "w_mode",
+    "feature_source",
+    "ratio_thresh",
+    "coverage_thresh",
+    "neurons_thresh",
+    "delta_in",
+    "layer_lo_in",
+    "layer_hi_in",
+    "k_features_mlp_in",
+    "delta_out",
+    "layer_lo_out",
+    "layer_hi_out",
+    "k_features_mlp_out",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "w_mode",
+    "feature_source",
+    "ratio_thresh",
+    "coverage_thresh",
+    "neurons_thresh",
+    "delta_in",
+    "layer_lo_in",
+    "layer_hi_in",
+    "k_features_mlp_in",
+    "delta_out",
+    "layer_lo_out",
+    "layer_hi_out",
+    "k_features_mlp_out",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "w_mode",
+   "feature_source",
+   "ratio_thresh",
+   "coverage_thresh",
+   "neurons_thresh",
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "k_features_mlp_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out",
+   "k_features_mlp_out",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "w_mode",
+   "feature_source",
+   "ratio_thresh",
+   "coverage_thresh",
+   "neurons_thresh",
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "k_features_mlp_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out",
+   "k_features_mlp_out",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "reproduce:snmf/llama/Baseball",
+ "data": {},
+ "keys": [
+  [
+   4.0,
+   0,
+   16,
+   4.0,
+   0,
+   10
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/checkpoints/snmf/meta-llama_Llama-3.1-8B-Instruct/Golf",
+  "ember_cache": "outputs/results/ember/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42",
+  "test_dir": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/test_mc",
+  "train_dir": "outputs/results/snmf/meta-llama_Llama-3.1-8B-Instruct/rank200/seed42/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": 75,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": 0.95,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0
+  },
+  "features_source": "local",
+  "final_test_only": false,
+  "hp_selection": {
+   "max_invalid_rate": 0.2
+  },
+  "method": "snmf",
+  "model_name": "meta-llama/Llama-3.1-8B-Instruct",
+  "output_root": "outputs",
+  "overwrite": false,
+  "rank": 200,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "run_tests_after_train": true,
+  "seed": 42,
+  "snmf": {
+   "feature_source": "all",
+   "in_deltas": [
+    4.0
+   ],
+   "layer_ranges_in": [
+    [
+     0,
+     16
+    ]
+   ],
+   "layer_ranges_out": [
+    [
+     0,
+     10
+    ]
+   ],
+   "out_deltas": [
+    4.0
+   ],
+   "w_mode": "both"
+  },
+  "topk": 1,
+  "train_eval": "mc"
+ }
+}
