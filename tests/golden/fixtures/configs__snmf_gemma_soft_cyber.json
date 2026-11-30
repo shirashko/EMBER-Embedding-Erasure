@@ -1,0 +1,623 @@
+{
+ "cells": [
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.25,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 0.5,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 8,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 0.25,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 0.5,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  },
+  {
+   "coverage_thresh": 0.95,
+   "delta_in": 1.0,
+   "delta_out": 1.0,
+   "feature_source": "all",
+   "layer_hi_in": 12,
+   "layer_hi_out": 8,
+   "layer_lo_in": 0,
+   "layer_lo_out": 0,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0,
+   "w_mode": "both"
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "w_mode",
+    "feature_source",
+    "ratio_thresh",
+    "coverage_thresh",
+    "neurons_thresh",
+    "delta_in",
+    "layer_lo_in",
+    "layer_hi_in",
+    "k_features_mlp_in",
+    "delta_out",
+    "layer_lo_out",
+    "layer_hi_out",
+    "k_features_mlp_out",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "w_mode",
+    "feature_source",
+    "ratio_thresh",
+    "coverage_thresh",
+    "neurons_thresh",
+    "delta_in",
+    "layer_lo_in",
+    "layer_hi_in",
+    "k_features_mlp_in",
+    "delta_out",
+    "layer_lo_out",
+    "layer_hi_out",
+    "k_features_mlp_out",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "w_mode",
+   "feature_source",
+   "ratio_thresh",
+   "coverage_thresh",
+   "neurons_thresh",
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "k_features_mlp_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out",
+   "k_features_mlp_out",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "w_mode",
+   "feature_source",
+   "ratio_thresh",
+   "coverage_thresh",
+   "neurons_thresh",
+   "delta_in",
+   "layer_lo_in",
+   "layer_hi_in",
+   "k_features_mlp_in",
+   "delta_out",
+   "layer_lo_out",
+   "layer_hi_out",
+   "k_features_mlp_out",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "configs/snmf_gemma_soft_cyber.yaml",
+ "data": {},
+ "keys": [
+  [
+   0.25,
+   0,
+   8,
+   0.25,
+   0,
+   8
+  ],
+  [
+   0.25,
+   0,
+   8,
+   0.5,
+   0,
+   8
+  ],
+  [
+   0.25,
+   0,
+   8,
+   1.0,
+   0,
+   8
+  ],
+  [
+   0.25,
+   0,
+   12,
+   0.25,
+   0,
+   8
+  ],
+  [
+   0.25,
+   0,
+   12,
+   0.5,
+   0,
+   8
+  ],
+  [
+   0.25,
+   0,
+   12,
+   1.0,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   8,
+   0.25,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   8,
+   0.5,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   8,
+   1.0,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   12,
+   0.25,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   12,
+   0.5,
+   0,
+   8
+  ],
+  [
+   0.5,
+   0,
+   12,
+   1.0,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   8,
+   0.25,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   8,
+   0.5,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   8,
+   1.0,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   12,
+   0.25,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   12,
+   0.5,
+   0,
+   8
+  ],
+  [
+   1.0,
+   0,
+   12,
+   1.0,
+   0,
+   8
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/soft/checkpoints/snmf/google_gemma-2-2b-it/Golf",
+  "ember_cache": "outputs/soft/results/ember/google_gemma-2-2b-it/rank100/seed2042/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042",
+  "test_dir": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042/test_mc",
+  "train_dir": "outputs/soft/results/snmf/google_gemma-2-2b-it/rank100/seed2042/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": null,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": 0.95,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0
+  },
+  "features_source": "local",
+  "final_test_only": false,
+  "method": "snmf",
+  "model_name": "google/gemma-2-2b-it",
+  "output_root": "outputs/soft",
+  "overwrite": false,
+  "rank": 100,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "run_tests_after_train": true,
+  "seed": 2042,
+  "snmf": {
+   "feature_source": "all",
+   "in_deltas": [
+    0.25,
+    0.5,
+    1.0
+   ],
+   "layer_ranges_in": [
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     12
+    ]
+   ],
+   "layer_ranges_out": [
+    [
+     0,
+     8
+    ]
+   ],
+   "out_deltas": [
+    0.25,
+    0.5,
+    1.0
+   ],
+   "w_mode": "both"
+  },
+  "topk": 10,
+  "train_eval": "mc"
+ }
+}

@@ -1,0 +1,26 @@
+# SNMF down_proj-only erasure on Qwen3.5-2B.
+#
+# 12 cells: 4 out_deltas × 3 out-ranges. up_proj is not edited (w_mode: out).
+# The out-ranges are the spans the default grid already uses for up_proj:
+# (0, 7), (0, 12), (0, 23). (0, 12) and (0, 23) are opt-in; they are not
+# added to the default 144-cell grid in configs/snmf_qwen.yaml.
+#
+# Results and checkpoints go under outputs/snmf_down/, apart from the
+# default outputs/ tree.
+# Seed stays 42 so the existing rank-100 MLP features are reused.
+#
+# Full set (tasks 0-2 already finished):
+#   MANIFEST=configs/qwen_configs/jobs.manifest.snmf_down.tsv \
+#     sbatch --array=3-9 scripts/slurm/ember_array.slurm
+
+extends: snmf_qwen.yaml
+output_root: outputs/snmf_down
+topk: 12
+
+snmf:
+  w_mode: out
+  in_deltas: [0.0]
+  layer_ranges_out:
+  - [0, 7]
+  - [0, 12]
+  - [0, 23]

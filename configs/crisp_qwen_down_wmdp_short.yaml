@@ -1,0 +1,13 @@
+# Down-projection CRISP for the WMDP concepts.
+#
+# Same grid and checkpoint tree as configs/crisp_qwen_down.yaml. WMDP forget
+# passages are about 1000 characters and do not fit a batch of 16, so each
+# passage is cut to 200 characters before training. Texts are truncated, not
+# dropped.
+#
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp_down.tsv \
+#     sbatch --array=7,8 scripts/slurm/ember_array.slurm
+
+extends: crisp_qwen_down.yaml
+crisp:
+  truncate_len: 200

@@ -138,9 +138,37 @@ def _resolve_sae_cache(model_name: str, configured: str) -> str:
     return configured
 
 
-def _build_crisp_data(concept_name: str, max_len: int, seed: int):
+def _cap_text_len(texts: List[str], truncate_len: int) -> Tuple[List[str], int]:
+    """Cut texts to ``truncate_len`` characters. 0 leaves them unchanged."""
+    if not truncate_len or truncate_len <= 0:
+        return texts, 0
+    capped: List[str] = []
+    n_cut = 0
+    for text in texts:
+        if len(text) > truncate_len:
+            capped.append(text[:truncate_len].rstrip())
+            n_cut += 1
+        else:
+            capped.append(text)
+    return capped, n_cut
+
+
+def _build_crisp_data(
+        concept_name: str,
+        max_len: int,
+        seed: int,
+        *,
+        truncate_len: int = 0,
+):
     data = ConceptDataset(concept_name).as_forget_retain(seed=seed)
     forget, retain = data["forget"], data["retain"]
+    forget, n_forget = _cap_text_len(forget, truncate_len)
+    retain, n_retain = _cap_text_len(retain, truncate_len)
+    if truncate_len and truncate_len > 0:
+        log.info(
+            "CRISP: truncated %d forget and %d retain texts to %d characters",
+            n_forget, n_retain, truncate_len,
+        )
     if max_len and max_len > 0:
         forget = [s for s in forget if len(s) <= max_len]
         retain = [s for s in retain if len(s) <= max_len]
@@ -161,6 +189,12 @@ class CRISPConfig:
     lora_rank: int = 4
     sae_cache: str = "gemma_sae_cache"
     max_len: int = 2000
+    # 0 keeps each sentence whole. A positive value cuts forget and retain
+    # texts to this many characters before the max_len filter.
+    truncate_len: int = 0
+    # "all" keeps attention and, on Qwen3.5, DeltaNet.
+    # "mlp" edits down/gate/up. "down" edits down_proj only.
+    lora_targets: str = "all"
 
 
 class CRISPMethod(Method):
@@ -172,6 +206,11 @@ class CRISPMethod(Method):
 
     def validate_config(self, common: RunConfig) -> None:
         cfg = common.method_cfg
+        if cfg.lora_targets not in ("all", "mlp", "down"):
+            raise ValueError("crisp.lora_targets must be 'all', 'mlp', or 'down', "
+                             f"got {cfg.lora_targets!r}")
+        if cfg.truncate_len < 0:
+            raise ValueError(f"crisp.truncate_len must be >= 0, got {cfg.truncate_len}")
         if cfg.layer_ranges is not None:
             resolve_layer_ranges(cfg, common.model_name)
 
@@ -221,7 +260,11 @@ class CRISPMethod(Method):
             self._saes_downloaded = True
 
         max_len = common.method_cfg.max_len if hasattr(common.method_cfg, "max_len") else 2000
-        self._forget, self._retain = _build_crisp_data(concept, max_len, int(common.seed))
+        truncate_len = int(getattr(common.method_cfg, "truncate_len", 0) or 0)
+        self._forget, self._retain = _build_crisp_data(
+            concept, max_len, int(common.seed),
+            truncate_len=truncate_len,
+        )
         self._coher = _load_coherency_prompts(concept)
 
     def on_concept_end(self, hf_model: Any, concept: str,
@@ -305,12 +348,14 @@ class CRISPMethod(Method):
             beta=common.method_cfg.beta,
             gamma=common.method_cfg.gamma,
             lora_rank=int(hp["lora_rank"]),
+            lora_targets=common.method_cfg.lora_targets,
             save_model=False,
             verbose=None,
             coherency_prompts=self._coher,
         )
-        log.info("CRISP: unlearn_lora (k=%d alpha=%g lr=%g range=%s)",
-                 hp["k_features"], hp["alpha"], hp["lr"], layer_range)
+        log.info("CRISP: unlearn_lora (k=%d alpha=%g lr=%g range=%s lora_targets=%s)",
+                 hp["k_features"], hp["alpha"], hp["lr"], layer_range,
+                 common.method_cfg.lora_targets)
         # Qwen3.5 DeltaNet state must not be cached while LoRA backprop runs.
         if model_family(common.model_name) == "qwen":
             self._crisp.model.config.use_cache = False

@@ -20,17 +20,18 @@ def pin(
     allowed: Sequence[Any],
     pinned: Optional[Sequence[Any]],
     *,
+    default: Optional[Sequence[Any]] = None,
     normalize: Callable[[Any], Any] = _identity,
     key: Callable[[Any], Hashable] = _identity,
 ) -> List[Any]:
     """Values for one preset axis.
 
-    Returns every ``allowed`` value when ``pinned`` is None.
+    Returns ``default`` (or every ``allowed`` value) when ``pinned`` is None.
     Otherwise returns the ``pinned`` values after ``normalize``, and raises
     ``ValueError`` if any is not in ``allowed`` (compared by ``key``).
     """
     if pinned is None:
-        return list(allowed)
+        return list(allowed if default is None else default)
     values = [normalize(v) for v in pinned]
     allowed_keys = {key(a) for a in allowed}
     invalid = [v for v in values if key(v) not in allowed_keys]

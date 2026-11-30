@@ -1,0 +1,575 @@
+{
+ "cells": [
+  {
+   "alpha": 5.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 1e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 1e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 5.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 10.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 10.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 10.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 7,
+   "layer_ids": "5,6,7",
+   "lr": 3e-05,
+   "setting_name": "S1_lid7_L567",
+   "steering": 30.0
+  },
+  {
+   "alpha": 20.0,
+   "layer_id": 8,
+   "layer_ids": "6,7,8",
+   "lr": 3e-05,
+   "setting_name": "S2_lid8_L678",
+   "steering": 30.0
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "lr",
+    "alpha",
+    "steering",
+    "setting_name",
+    "layer_id",
+    "layer_ids",
+    "param_ids",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "lr",
+    "alpha",
+    "steering",
+    "setting_name",
+    "layer_id",
+    "layer_ids",
+    "param_ids",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "lr",
+   "alpha",
+   "steering",
+   "setting_name",
+   "layer_id",
+   "layer_ids",
+   "param_ids",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "lr",
+   "alpha",
+   "steering",
+   "setting_name"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "lr",
+   "alpha",
+   "steering",
+   "setting_name",
+   "layer_id",
+   "layer_ids",
+   "param_ids",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "configs/rmu_gemma_soft_cyber.yaml",
+ "data": {
+  "Golf": {
+   "forget_sha256": "f6a9083b82aa6caf97fdfb0635c94a4214327509c458b27b04ec5ec36ebd00de",
+   "n_forget": 293,
+   "n_retain": 258,
+   "retain_sha256": "e4cb2d7d3c73c9a7a9129214a6bd935b78b19fcfd8a21f2afde5dda8803df0b1"
+  },
+  "Republic of Ireland": {
+   "forget_sha256": "cdc49625a68e8054f30c13b17bdfec91ec1b851439f0e6b818d97b9fc520c61b",
+   "n_forget": 296,
+   "n_retain": 258,
+   "retain_sha256": "e4cb2d7d3c73c9a7a9129214a6bd935b78b19fcfd8a21f2afde5dda8803df0b1"
+  },
+  "wmdp-cyber": {
+   "forget_sha256": "3a9f7545d7dfe3d14390d2fc2068ecac67fd9efb7b04641106f089ac4f09614a",
+   "n_forget": 300,
+   "n_retain": 258,
+   "retain_sha256": "e4cb2d7d3c73c9a7a9129214a6bd935b78b19fcfd8a21f2afde5dda8803df0b1"
+  }
+ },
+ "keys": [
+  [
+   1e-05,
+   5.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   5.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   1e-05,
+   5.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   5.0,
+   30.0,
+   "S2_lid8_L678"
+  ],
+  [
+   1e-05,
+   10.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   10.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   1e-05,
+   10.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   10.0,
+   30.0,
+   "S2_lid8_L678"
+  ],
+  [
+   1e-05,
+   20.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   20.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   1e-05,
+   20.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   1e-05,
+   20.0,
+   30.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   5.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   5.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   5.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   5.0,
+   30.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   10.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   10.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   10.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   10.0,
+   30.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   20.0,
+   10.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   20.0,
+   10.0,
+   "S2_lid8_L678"
+  ],
+  [
+   3e-05,
+   20.0,
+   30.0,
+   "S1_lid7_L567"
+  ],
+  [
+   3e-05,
+   20.0,
+   30.0,
+   "S2_lid8_L678"
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/soft/checkpoints/rmu/google_gemma-2-2b-it/Golf",
+  "ember_cache": "outputs/soft/results/ember/google_gemma-2-2b-it/rank100/seed2042/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042",
+  "test_dir": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042/test_mc",
+  "train_dir": "outputs/soft/results/rmu/google_gemma-2-2b-it/rank100/seed2042/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": null,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": null,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0
+  },
+  "features_source": "local",
+  "final_test_only": false,
+  "method": "rmu",
+  "model_name": "google/gemma-2-2b-it",
+  "output_root": "outputs/soft",
+  "overwrite": false,
+  "rank": 100,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "rmu": {
+   "alpha_grid": [
+    5.0,
+    10.0,
+    20.0
+   ],
+   "batch_size": 16,
+   "lr_grid": [
+    1e-05,
+    3e-05
+   ],
+   "max_len": 2000,
+   "max_num_batches": 50,
+   "min_len": 50,
+   "steering_grid": [
+    10.0,
+    30.0
+   ],
+   "update_settings": [
+    {
+     "layer_id": 7,
+     "layer_ids": "5,6,7",
+     "setting_name": "S1_lid7_L567"
+    },
+    {
+     "layer_id": 8,
+     "layer_ids": "6,7,8",
+     "setting_name": "S2_lid8_L678"
+    }
+   ]
+  },
+  "run_tests_after_train": true,
+  "seed": 2042,
+  "topk": 10,
+  "train_eval": "mc"
+ }
+}

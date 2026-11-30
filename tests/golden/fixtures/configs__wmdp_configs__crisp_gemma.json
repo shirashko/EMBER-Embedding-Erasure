@@ -2776,6 +2776,7 @@
    "layer_ranges": null,
    "lora_batch_size": 4,
    "lora_rank": 4,
+   "lora_targets": "all",
    "lr_grid": [
     5e-05,
     0.0001,
@@ -2783,7 +2784,8 @@
    ],
    "max_len": 2000,
    "num_epochs": 2,
-   "sae_cache": "gemma_sae_cache"
+   "sae_cache": "gemma_sae_cache",
+   "truncate_len": 0
   },
   "ember_step": {
    "deltas": [

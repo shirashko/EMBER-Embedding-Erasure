@@ -40,6 +40,9 @@ LLAMA_LAYER_RANGES_OUT: List[Tuple[int, int]] = [(0, 10), (11, 21), (16, 31)]
 
 QWEN_LAYER_RANGES_IN: List[Tuple[int, int]]  = [(0, 23), (0, 7), (0, 12)]
 QWEN_LAYER_RANGES_OUT: List[Tuple[int, int]] = [(0, 7), (8, 16), (12, 23)]
+# Opt-in down_proj spans. Same coverage the up side already has. They are
+# not part of the default grid, so an unset layer_ranges_out stays 144 cells.
+QWEN_LAYER_RANGES_OUT_EXTRA: List[Tuple[int, int]] = [(0, 12), (0, 23)]
 
 
 LAYER_RANGES_IN = {
@@ -52,6 +55,8 @@ LAYER_RANGES_OUT = {
     "llama": LLAMA_LAYER_RANGES_OUT,
     "qwen": QWEN_LAYER_RANGES_OUT,
 }
+# Spans a config may pin although they are not in the default grid.
+LAYER_RANGES_OUT_EXTRA = {"qwen": QWEN_LAYER_RANGES_OUT_EXTRA}
 
 
 def resolve_snmf_layer_ranges(
@@ -59,11 +64,14 @@ def resolve_snmf_layer_ranges(
 ) -> Tuple[List[Tuple[int, int]], List[Tuple[int, int]]]:
     """Configured SNMF in/out layer ranges, or the model's presets when unset."""
     family = model_family(model_name)
+    default_out = LAYER_RANGES_OUT[family]
+    allowed_out = default_out + [s for s in LAYER_RANGES_OUT_EXTRA.get(family, [])
+                                 if s not in default_out]
     norm = lambda r: tuple(int(x) for x in r)  # noqa: E731
     ranges_in = grid.pin("SNMF layer_ranges_in", model_name, LAYER_RANGES_IN[family],
                          cfg.layer_ranges_in, normalize=norm)
-    ranges_out = grid.pin("SNMF layer_ranges_out", model_name, LAYER_RANGES_OUT[family],
-                          cfg.layer_ranges_out, normalize=norm)
+    ranges_out = grid.pin("SNMF layer_ranges_out", model_name, allowed_out,
+                          cfg.layer_ranges_out, default=default_out, normalize=norm)
     return ranges_in, ranges_out
 
 

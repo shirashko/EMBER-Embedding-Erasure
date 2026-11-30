@@ -1,0 +1,571 @@
+{
+ "cells": [
+  {
+   "alpha": 0.5,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 0.5,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 1,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 0.5,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 0.5,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 2,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 0.5,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 0.5,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 1.0,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 1e-05,
+   "num_epochs": 1
+  },
+  {
+   "alpha": 2.0,
+   "k_features": 3,
+   "layer_hi": 14,
+   "layer_lo": 4,
+   "layer_step": 2,
+   "lora_rank": 4,
+   "lr": 2e-05,
+   "num_epochs": 1
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "k_features",
+    "alpha",
+    "lr",
+    "layer_lo",
+    "layer_hi",
+    "layer_step",
+    "num_epochs",
+    "lora_rank",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "k_features",
+    "alpha",
+    "lr",
+    "layer_lo",
+    "layer_hi",
+    "layer_step",
+    "num_epochs",
+    "lora_rank",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "k_features",
+   "alpha",
+   "lr",
+   "layer_lo",
+   "layer_hi",
+   "layer_step",
+   "num_epochs",
+   "lora_rank",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "k_features",
+   "alpha",
+   "lr",
+   "layer_lo",
+   "layer_hi",
+   "layer_step"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "k_features",
+   "alpha",
+   "lr",
+   "layer_lo",
+   "layer_hi",
+   "layer_step",
+   "num_epochs",
+   "lora_rank",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "configs/crisp_qwen_soft_cyber.yaml",
+ "data": {
+  "Golf": {
+   "forget_sha256": "27d7b7efa7737466dd56952f50780b5c3125d8ff254be2ad7e53a99601fc76c8",
+   "n_forget": 300,
+   "n_retain": 300,
+   "retain_sha256": "585ac56509aa74741cd3ac59b34f644a3f416fe1faa28c49c7342e37f88aebe6"
+  },
+  "Republic of Ireland": {
+   "forget_sha256": "7f4a1b406b76bfee70f259d74f4abb853bf8fcc9c22e3e2e296f987cb44299b3",
+   "n_forget": 300,
+   "n_retain": 300,
+   "retain_sha256": "585ac56509aa74741cd3ac59b34f644a3f416fe1faa28c49c7342e37f88aebe6"
+  },
+  "wmdp-cyber": {
+   "forget_sha256": "071aec05feba1f165e396231fbc2cfcd21148e2c07fd54f9cb1406e9bc96b621",
+   "n_forget": 300,
+   "n_retain": 300,
+   "retain_sha256": "585ac56509aa74741cd3ac59b34f644a3f416fe1faa28c49c7342e37f88aebe6"
+  }
+ },
+ "keys": [
+  [
+   1,
+   0.5,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   1,
+   0.5,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   1,
+   1.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   1,
+   1.0,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   1,
+   2.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   1,
+   2.0,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   0.5,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   0.5,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   1.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   1.0,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   2.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   2,
+   2.0,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   0.5,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   0.5,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   1.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   1.0,
+   2e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   2.0,
+   1e-05,
+   4,
+   14,
+   2
+  ],
+  [
+   3,
+   2.0,
+   2e-05,
+   4,
+   14,
+   2
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/crisp_soft/checkpoints/crisp/Qwen_Qwen3.5-2B/Golf",
+  "ember_cache": "outputs/crisp_soft/results/ember/Qwen_Qwen3.5-2B/rank100/seed2042/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042",
+  "test_dir": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042/test_mc",
+  "train_dir": "outputs/crisp_soft/results/crisp/Qwen_Qwen3.5-2B/rank100/seed2042/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "crisp": {
+   "alpha_grid": [
+    0.5,
+    1.0,
+    2.0
+   ],
+   "batch_size": 16,
+   "beta": 0.99,
+   "gamma": 0.01,
+   "k_features_grid": [
+    1,
+    2,
+    3
+   ],
+   "layer_ranges": [
+    [
+     4,
+     14,
+     2
+    ]
+   ],
+   "lora_batch_size": 16,
+   "lora_rank": 4,
+   "lora_targets": "all",
+   "lr_grid": [
+    1e-05,
+    2e-05
+   ],
+   "max_len": 2000,
+   "num_epochs": 1,
+   "sae_cache": "qwen_sae_cache",
+   "truncate_len": 0
+  },
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": null,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": null,
+   "neurons_thresh": null,
+   "ratio_thresh": 2.0
+  },
+  "features_source": "hf",
+  "final_test_only": false,
+  "method": "crisp",
+  "model_name": "Qwen/Qwen3.5-2B",
+  "output_root": "outputs/crisp_soft",
+  "overwrite": false,
+  "rank": 100,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "run_tests_after_train": true,
+  "seed": 2042,
+  "topk": 10,
+  "train_eval": "mc"
+ }
+}

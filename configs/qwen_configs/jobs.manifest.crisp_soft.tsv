@@ -1,0 +1,3 @@
+kind	target	concept	train_eval	features_source	args
+config	configs/crisp_qwen_soft_ireland.yaml	Republic of Ireland	mc	local	--skip-llm-judge
+config	configs/crisp_qwen_soft_cyber.yaml	wmdp-cyber	mc	local	--skip-llm-judge

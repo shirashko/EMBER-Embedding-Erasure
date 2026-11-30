@@ -62,11 +62,11 @@ class ConfigLoadingTest(unittest.TestCase):
         """)
         cfg = load_yaml(_write(self.d, "variants/down.yaml", """
             extends: ../base/crisp.yaml
-            crisp: {lora_batch_size: 8, alpha_grid: [3.0]}
+            crisp: {lora_targets: down, alpha_grid: [3.0]}
         """))
         self.assertEqual(cfg.seed, 1)
         self.assertEqual(cfg.method_cfg.lora_rank, 4)
-        self.assertEqual(cfg.method_cfg.lora_batch_size, 8)
+        self.assertEqual(cfg.method_cfg.lora_targets, "down")
         self.assertEqual(cfg.method_cfg.alpha_grid, [3.0])
         self.assertTrue(cfg.eval.alpaca)
 

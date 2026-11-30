@@ -53,6 +53,7 @@ class GridPinTest(unittest.TestCase):
 
     def test_unset_uses_presets_or_default(self):
         self.assertEqual(grid.pin("a", "m", self.ALLOWED, None), self.ALLOWED)
+        self.assertEqual(grid.pin("a", "m", self.ALLOWED, None, default=[(0, 8)]), [(0, 8)])
 
     def test_pinned_subset_is_normalized(self):
         out = grid.pin("a", "m", self.ALLOWED, [[9, 17]], normalize=lambda r: tuple(r))

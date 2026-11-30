@@ -1,0 +1,5 @@
+kind	target	concept	train_eval	features_source	args
+config	configs/rmu_gemma_soft_cyber.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/snmf_gemma_soft_cyber.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/rmu_qwen_soft_cyber.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/snmf_qwen_soft_cyber.yaml	wmdp-cyber	mc	local	--skip-llm-judge

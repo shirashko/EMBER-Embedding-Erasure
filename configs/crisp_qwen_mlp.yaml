@@ -1,0 +1,16 @@
+# CRISP on Qwen3.5-2B, LoRA restricted to the MLP.
+#
+# down_proj, gate_proj, and up_proj are trained. Attention (q/k/v/o) and
+# DeltaNet (in_proj_qkv, in_proj_z, in_proj_b, in_proj_a, out_proj) are not.
+# The layer grid and the SAE loss are the same as configs/crisp_qwen.yaml.
+# An unset lora_targets stays "all", so that config is unchanged.
+#
+# Results and checkpoints go under outputs/crisp_mlp/.
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp_mlp.tsv \
+#     sbatch --array=0-9 scripts/slurm/ember_array.slurm
+
+extends: crisp_qwen.yaml
+output_root: outputs/crisp_mlp
+
+crisp:
+  lora_targets: mlp

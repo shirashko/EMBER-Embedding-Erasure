@@ -1,0 +1,14 @@
+# MLP-only CRISP for the WMDP concepts.
+#
+# Same grid and checkpoint tree as configs/crisp_qwen_mlp.yaml. WMDP forget
+# passages are about 1000 characters, and a batch of 16 of them does not fit
+# an L40S or an H100. Other concepts' sentences are mostly 120-200 characters
+# (median about 130, 75th percentile about 180), so each WMDP passage is cut
+# to 200 characters before training. Texts are truncated, not dropped.
+#
+#   MANIFEST=configs/qwen_configs/jobs.manifest.crisp_mlp.tsv \
+#     sbatch --array=7,8 scripts/slurm/ember_array.slurm
+
+extends: crisp_qwen_mlp.yaml
+crisp:
+  truncate_len: 200
