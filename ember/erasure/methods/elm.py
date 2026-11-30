@@ -66,6 +66,7 @@ from ember.erasure.config import RunConfig
 from ember.erasure.hf_layers import n_decoder_layers
 from ember.erasure.methods.base import Method, register
 from ember.erasure.model_loader import load_hf_model
+from ember.erasure.save_check import save_verified
 from ember.erasure.paths import RunPaths
 from ember.local_datasets import ConceptDataset
 from ember.models import model_family
@@ -379,7 +380,7 @@ def save_adapter(peft_model: Any, path: Path, fingerprint: Dict[str, Any],
     """Save the LoRA adapter (in the training dtype), its fingerprint and training info."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     shutil.rmtree(tmp, ignore_errors=True)
-    peft_model.save_pretrained(str(tmp))
+    save_verified(peft_model, tmp, save=lambda: peft_model.save_pretrained(str(tmp)))
     (tmp / "fingerprint.json").write_text(json.dumps(fingerprint, indent=2) + "\n")
     (tmp / "info.json").write_text(json.dumps(info, indent=2) + "\n")
     shutil.rmtree(path, ignore_errors=True)

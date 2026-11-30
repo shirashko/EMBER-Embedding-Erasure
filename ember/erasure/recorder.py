@@ -213,7 +213,8 @@ class RunRecorder:
             return out_dir
         out_dir.mkdir(parents=True, exist_ok=True)
         log.info("saving unlearned checkpoint -> %s", out_dir)
-        model.save_pretrained(out_dir)
+        from ember.erasure.save_check import save_verified  # imports torch
+        save_verified(model, out_dir)   # re-reads the files and compares them with the model
         tokenizer.save_pretrained(out_dir)
         write_json(out_dir / "unlearned_checkpoints.json", {
             "method": self.cfg.method,

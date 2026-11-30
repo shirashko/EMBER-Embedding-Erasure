@@ -143,6 +143,8 @@ class PipelineFlowTest(unittest.TestCase):
              mock.patch.object(pipeline.relearn_mod, "load_relearn_paragraphs",
                                lambda p: {"Golf": ["p1", "p2"]}), \
              mock.patch.object(pipeline.relearn_mod, "run_relearning", fake_relearning), \
+             mock.patch("ember.erasure.save_check.save_verified",      # the model is a mock
+                        lambda model, out_dir, save=None: model.save_pretrained(out_dir)), \
              mock.patch.object(pipeline, "_resolve_ember_step",
                                lambda cfg, *a, **k: {c: 0.5 if ember_step else 0.0
                                                      for c in cfg.concepts}):

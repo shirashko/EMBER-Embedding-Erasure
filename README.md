@@ -191,6 +191,11 @@ outputs/results/<method>[_ef]/<model>/rank<R>/seed<S>/
 outputs/checkpoints/<method>[_ef]/<model>/<concept>/   # with checkpoint.enabled
 ```
 
+Each checkpoint (and each saved ELM adapter) is flushed, re-read from disk and compared
+exactly with the in-memory model; on a mismatch it is saved once more, and if it still
+differs the run stops with an error. This adds about half the save time (166 s on top of
+354 s for a 15 GiB Llama-3.1-8B checkpoint on the lab's NFS share).
+
 The `_ef` suffix marks runs that used EMBER as a pre-step (method + EMBER). Metrics
 include efficacy, specificity, MMLU retention, Alpaca instruction-following and
 fluency, the harmonic aggregate, and post-relearning accuracy.
