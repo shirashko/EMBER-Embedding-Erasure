@@ -50,6 +50,15 @@ class ManifestTest(unittest.TestCase):
             capture_output=True, text=True, check=True).stdout
         self.assertIn("--reproduce crisp/gemma", out)
 
+    def test_runner_dry_run_features(self):
+        path = ROOT / "configs" / "wmdp_configs" / "jobs.manifest.train_mf_features.tsv"
+        out = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "run_manifest.sh"), "2"],
+            env={**os.environ, "DRY_RUN": "1", "MANIFEST": str(path)},
+            capture_output=True, text=True, check=True).stdout
+        self.assertIn("ember.train_mf_features --concepts wmdp-bio --ranks 200", out)
+        self.assertIn("ember.interpret_features --concepts wmdp-bio --tracks mlp --rank 200", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,19 @@
+# SNMF on Llama — full 144-cell grid for WMDP concepts (no EMBER step).
+#
+# Prereqs:
+#   - WMDP data in data/ (scripts/prepare_wmdp_concepts_for_ember.py --apply)
+#   - MLP features under mf_outputs/ for each concept. Training and
+#     interpretation are the `features` rows of:
+#       MANIFEST=configs/wmdp_configs/jobs.manifest.train_mf_features.tsv \
+#         sbatch --array=0-3 --mem=80G --cpus-per-task=16 scripts/slurm/ember_array.slurm
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/wmdp_configs/snmf_llama.yaml \
+#       --concepts wmdp-bio --train-eval mc --skip-llm-judge --features-source local
+
+extends: ../snmf_llama.yaml
+eval:
+  alpaca_batch_size: null
+
+checkpoint:
+  enabled: true

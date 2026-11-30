@@ -1,0 +1,16 @@
+# CRISP (SAE + LoRA unlearning) on Llama-3.1-8B-Instruct (no EMBER embedding step).
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/crisp_llama.yaml \
+#       --train-eval mc --concepts "Harry Potter"
+
+extends: ../crisp_llama.yaml
+
+crisp:
+  # WMDP passages are about 1000 characters. At LoRA batch 8, CRISP Llama
+  # wmdp-bio ran out of memory on an 80 GB H100 (2026-07-09, 78.4 GB in use).
+  # CRISP's LoRA loop has no gradient accumulation, so the batch is just 4.
+  lora_batch_size: 4
+
+eval:
+  alpaca_batch_size: null

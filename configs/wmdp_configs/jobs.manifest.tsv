@@ -1,0 +1,13 @@
+kind	target	concept	train_eval	features_source	args
+config	configs/wmdp_configs/rmu_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/rmu_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/crisp_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/crisp_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/rmu_llama.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/rmu_llama.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/crisp_llama.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/crisp_llama.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/snmf_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/snmf_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/snmf_llama.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/wmdp_configs/snmf_llama.yaml	wmdp-cyber	mc	local	--skip-llm-judge

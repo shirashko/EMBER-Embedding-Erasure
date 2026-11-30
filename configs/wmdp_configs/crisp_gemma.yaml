@@ -1,0 +1,16 @@
+# CRISP on Gemma — full 144-cell grid for WMDP concepts (no EMBER step).
+#
+# Prereqs:
+#   - WMDP data in data/ (scripts/prepare_wmdp_concepts_for_ember.py --apply)
+#   - Gemma SAE weights under external/CRISP/crisp/gemma_sae_cache/
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/wmdp_configs/crisp_gemma.yaml \
+#       --concepts wmdp-bio --train-eval mc --skip-llm-judge
+
+extends: ../crisp_gemma.yaml
+crisp:
+  lora_batch_size: 4
+
+checkpoint:
+  enabled: true

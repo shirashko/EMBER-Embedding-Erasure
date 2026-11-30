@@ -38,6 +38,8 @@ CONCEPT_ORDER = (
     "Baseball",
     "Gambling",
     "Republic of Ireland",
+    "wmdp-bio",
+    "wmdp-cyber",
 )
 
 COLUMNS = (

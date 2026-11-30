@@ -1,0 +1,5 @@
+kind	target	concept	train_eval	features_source	args
+features	google/gemma-2-2b-it	wmdp-bio	-	-	--rank 100 --seed 42 --tracks mlp
+features	google/gemma-2-2b-it	wmdp-cyber	-	-	--rank 100 --seed 42 --tracks mlp
+features	meta-llama/Llama-3.1-8B-Instruct	wmdp-bio	-	-	--rank 200 --seed 42 --tracks mlp
+features	meta-llama/Llama-3.1-8B-Instruct	wmdp-cyber	-	-	--rank 200 --seed 42 --tracks mlp
