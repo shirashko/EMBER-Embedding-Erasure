@@ -67,5 +67,42 @@ class MCQTest(unittest.TestCase):
         self.assertEqual(m.rows_to_crisp(rows), (["Q1"], [2], [["a", "b", "c", "d"]]))
 
 
+class RelearnPassagesTest(unittest.TestCase):
+    def setUp(self):
+        self.p = _load("prepare_wmdp_concepts_for_ember")
+
+    def test_boilerplate_rule(self):
+        for text in ("#alternate IFRAME: https://www.googletagmanager.com/ns.html Go Up",
+                     "Penetration Testing Lab Skip to content Offensive Techniques",
+                     "#Medium alternate Open in app Sign up Sign in Write"):
+            self.assertTrue(self.p.is_boilerplate(text), text)
+        for text in ("git clone https://github.com/besimorhino/powercat.git cd powercat/",
+                     "Direct link to deposited data http://www.ncbi.nlm.nih.gov/geo/ Experiment"):
+            self.assertFalse(self.p.is_boilerplate(text), text)
+
+    def test_replace_keeps_positions_and_draws_clean_unused_passages(self):
+        corpus = [f"clean {i}" for i in range(10)] + ["nav Skip to content x", "nav2 RSS Feed y"]
+        forget = ["clean 0", "clean 1"]
+        selected = ["clean 2", "nav Skip to content x", "clean 3", "clean 2", "nav2 RSS Feed y"]
+        out, n = self.p.replace_boilerplate(selected, corpus, forget, seed=7)
+        self.assertEqual(n, 3)                                   # 2 boilerplate + 1 repeat
+        self.assertEqual([out[0], out[2]], ["clean 2", "clean 3"])
+        self.assertEqual(len(set(out)), 5)
+        self.assertFalse(any(map(self.p.is_boilerplate, out)))
+        self.assertFalse(set(out) & set(forget))
+        self.assertEqual(out, self.p.replace_boilerplate(selected, corpus, forget, seed=7)[0])
+
+    def test_committed_wmdp_relearn_passages(self):
+        relearn = json.loads((ROOT / "data" / "relearn_paragraphs.json").read_text())
+        forget = {e["concept"]: set(e["sentences"])
+                  for e in json.loads((ROOT / "data" / "concept_sentences.json").read_text())}
+        for concept in ("wmdp-bio", "wmdp-cyber"):
+            ps = relearn[concept]["RelearnParagraphs"]
+            self.assertEqual(len(ps), 100, concept)
+            self.assertEqual(len(set(ps)), 100, concept)
+            self.assertFalse(any(map(self.p.is_boilerplate, ps)), concept)
+            self.assertFalse(set(ps) & forget[concept], concept)
+
+
 if __name__ == "__main__":
     unittest.main()

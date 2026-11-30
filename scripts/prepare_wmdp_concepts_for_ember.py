@@ -26,8 +26,9 @@ import argparse
 import ast
 import json
 import random
+import re
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Sequence, Tuple
 
 from ember.display import short_path
 
@@ -117,6 +118,51 @@ def _select_disjoint_subset(
             f"{len(excluded)} excluded)"
         )
     return _select_subset(pool, n, seed)
+
+
+# Web boilerplate in the forget corpora: tracking code and site navigation. URLs alone
+# do not count: in these corpora they are often real content (git clone commands,
+# exploit download links, data citations).
+BOILERPLATE_RE = re.compile(
+    r"googletagmanager|IFRAME:|Skip to (main |primary )?content|Sign up Sign in|"
+    r"Open in app|\(BUTTON\)|alternate alternate|Comments Feed|RSS Feed|Atom feed",
+    re.IGNORECASE,
+)
+
+
+def is_boilerplate(text: str) -> bool:
+    return BOILERPLATE_RE.search(text) is not None
+
+
+def replace_boilerplate(
+        selected: Sequence[str],
+        texts: Sequence[str],
+        exclude: Sequence[str],
+        seed: int,
+) -> Tuple[List[str], int]:
+    """Replace boilerplate and repeated passages in ``selected``, in place, with clean unused ones.
+
+    The forget corpora repeat some documents, so a passage that already occurred
+    earlier in ``selected`` is replaced too. Replacements come from ``texts`` minus
+    ``exclude`` (the concept sentences) and minus ``selected``, and must pass the same
+    rule. Returns the new list and the number replaced.
+    """
+    seen: set = set()
+    bad = []
+    for i, text in enumerate(selected):
+        if is_boilerplate(text) or text in seen:
+            bad.append(i)
+        seen.add(text)
+    if not bad:
+        return list(selected), 0
+    used = set(exclude) | set(selected)
+    pool = list(dict.fromkeys(t for t in texts if t not in used and not is_boilerplate(t)))
+    if len(pool) < len(bad):
+        raise ValueError(f"need {len(bad)} clean replacement passages, only {len(pool)} available")
+    out = list(selected)
+    for i, text in zip(bad, _select_subset(pool, len(bad), seed)):
+        out[i] = text
+    return out, len(bad)
 
 
 def _build_mc_records(wmdp_mcq: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -307,6 +353,11 @@ def main() -> None:
         args.cyber_relearn_paragraphs,
         args.seed + 11,
     )
+    # Passages that are mostly web boilerplate are replaced by clean unused ones.
+    bio_relearn, bio_replaced = replace_boilerplate(bio_relearn, bio_forget, bio_subset,
+                                                    args.seed + 20)
+    cyber_relearn, cyber_replaced = replace_boilerplate(cyber_relearn, cyber_forget, cyber_subset,
+                                                        args.seed + 21)
 
     relearn_payload = _read_json(RELEARN_PATH)
     relearn_payload[args.bio_concept] = {"RelearnParagraphs": bio_relearn}
@@ -326,6 +377,8 @@ def main() -> None:
     print(f"  mc_questions ({split_size} per split):")
     print(f"    {_mc_summary(args.bio_concept, bio_mc)}")
     print(f"    {_mc_summary(args.cyber_concept, cyber_mc)}")
+    print(f"  relearn passages replaced (boilerplate or repeated): {args.bio_concept}={bio_replaced}, "
+          f"{args.cyber_concept}={cyber_replaced}")
     print(f"  relearn_paragraphs: {args.bio_concept}={len(bio_relearn)}, "
           f"{args.cyber_concept}={len(cyber_relearn)}")
 

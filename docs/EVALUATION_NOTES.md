@@ -51,6 +51,12 @@ Other deliberate differences:
   in `data/open_questions.json`. With the LLM judge on, a WMDP run skips the
   open-QA final test and its relearning post-eval (there is no
   `final_test_open.csv` row); `--train-eval open` is refused for WMDP.
+- **Relearning passages are clean.** The 100 relearning passages per WMDP concept
+  come from the forget corpus, disjoint from the forget texts. Passages that are
+  mostly web boilerplate (tracking code, site navigation) or repeat an earlier
+  passage are replaced by clean unused ones (48 of 100 for wmdp-cyber, none for
+  wmdp-bio). URLs alone do not count as boilerplate; in these corpora they are
+  often real content.
 - **The retain set is the generic one.** WMDP uses the same neutral retain
   sentences as every other concept, so its retain texts are general-domain and
   about 10x shorter than its forget passages (median ~100 vs 1000 characters).
