@@ -1,0 +1,69 @@
+# ELM (Erasure of Language Memory; Gandikota et al.) on Gemma-2-2b-it, without the
+# EMBER embedding step. Every grid value is traced to a source in
+# docs/HYPERPARAM_GRID_README.md (ELM section).
+#
+# 9 cells: LoRA rank {4, 256} x eta {500, 1000, 2000, 5000} (linear eta ramp, released
+# code) + 1 cell with rank 4 and constant eta = 500 (the ELM paper's adopted setting);
+# alpha 16 and lr 5e-5 everywhere; layers [3,6] (the paper's 4-7 of 32 rescaled to 26).
+# Each cell trains a fresh working model in float32, merges the LoRA and evaluates in
+# bf16; validation and the final test reuse the cell's saved adapter.
+#
+# Fluency data is generated once per concept (frozen model) and cached under
+# data/elm_consistency/; to produce it on a separate job first:
+#   python scripts/prepare_elm_consistency.py --config configs/elm_gemma.yaml --concepts Golf
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/elm_gemma.yaml --train-eval mc --concepts Golf
+
+method: elm
+model_name: google/gemma-2-2b-it
+rank: 100              # only names the results folder (rank<R>), as for the other methods
+seed: 42
+topk: 15
+run_tests_after_train: true
+features_source: local # ELM uses no EMBER features
+
+ember_step:
+  enabled: false       # required: ELM runs without the embedding step
+
+elm:
+  layer_bands: null                    # the model's paper band (ember/erasure/methods/elm.py)
+  lora_rank_grid: [4, 256]             # 4: ELM paper (App. D); 256: released code
+  lora_alpha_grid: [16.0]              # released code (the paper does not state alpha)
+  eta_grid: [500.0, 1000.0, 2000.0, 5000.0]   # 500: paper; 1000: code; 2000, 5000: PISCES ELM grid
+  eta_schedule_grid: [linear]          # released code (eta ramps 1 -> eta over positions)
+  lr_grid: [5.0e-5]                    # released code (not stated in the paper)
+  extra_cells:                         # the paper's adopted setting: rank 4, constant eta 500
+    - {lora_rank: 4, eta: 500.0, eta_schedule: constant}
+  train_samples: 3000                  # released code's sample count (one pass of 3000 texts)
+  lora_targets: all                    # attention + MLP (released code's mlp-attn)
+  lora_dropout: 0.05
+  top_k: 50
+  temperature: 1.2
+  erase_loss_scale: 1.0
+  retain_loss_scale: 1.0
+  consistence_loss_scale: 1.0          # fluency term kept (paper Sec. 4.2 / Table 1, models <= 8B)
+  use_erase_soft_loss: true
+  use_retain_soft_loss: false
+  grad_accumulation_steps: 4
+  min_len: 50
+  max_len: 700
+  consistency_gamma: 3.0
+  consistency_max_samples: 0
+  consistency_dir: data/elm_consistency
+  generate_consistency_if_missing: true
+  dtype: float32                       # released code's default
+  keep_adapters: false
+
+eval:
+  alpaca: false
+  min_mmlu: 0.7
+  max_qa_acc: 0.6
+
+relearning:
+  enabled: true
+  max_paragraphs: 100
+  csv_path: data/relearn_paragraphs.json
+
+checkpoint:
+  enabled: true

@@ -1,0 +1,12 @@
+# ELM on gemma, one row per concept. Measured on an H100; a 48 GB GPU is expected to fit (not yet measured).
+kind	target	concept	train_eval	features_source	args
+config	configs/elm_gemma.yaml	Ancient Rome	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Baseball	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Cannabis	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Culture of Greece	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Gambling	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Golf	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Republic of Ireland	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	Uranium	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/elm_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge

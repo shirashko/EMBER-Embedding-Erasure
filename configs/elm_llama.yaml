@@ -1,0 +1,10 @@
+# ELM on Llama-3.1-8B-Instruct: the Gemma grid with the paper's own band, layers [4,7]
+# of 32. Needs an 80 GB GPU: the float32 working model (~32 GB) sits next to the
+# pipeline's bf16 copy (~16 GB).
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/elm_llama.yaml --train-eval mc --concepts Golf
+
+extends: elm_gemma.yaml
+model_name: meta-llama/Llama-3.1-8B-Instruct
+rank: 200

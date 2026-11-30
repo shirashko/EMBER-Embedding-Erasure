@@ -1,0 +1,9 @@
+# ELM on Qwen3.5-2B: the Gemma grid with layers [3,6] of 24 (the paper's 4-7 of 32
+# rescaled; one full-attention and three Gated-DeltaNet layers). LoRA also covers the
+# DeltaNet projections.
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/elm_qwen.yaml --train-eval mc --concepts Golf
+
+extends: elm_gemma.yaml
+model_name: Qwen/Qwen3.5-2B
