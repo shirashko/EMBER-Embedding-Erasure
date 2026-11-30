@@ -11,7 +11,7 @@ seed: 42
 topk: 15
 run_tests_after_train: true
 
-selection:
+feature_selection:
   ratio_thresh: 2.0
 
 ember_step:
@@ -30,7 +30,7 @@ crisp:
   sae_cache: gemma_sae_cache
 
 eval:
-  alpaca: true
+  alpaca: false
   min_mmlu: 0.7
   max_qa_acc: 0.6
 

@@ -16,6 +16,7 @@ import torch
 from torch.optim import AdamW
 
 from ember.erasure import log
+from ember.models import model_family
 
 DEFAULT_LR = 1e-5
 DEFAULT_BATCH_SIZE = 1
@@ -49,7 +50,7 @@ def load_relearn_paragraphs(json_path: Path) -> Dict[str, List[str]]:
 def _make_optimizer(hf_model: torch.nn.Module, model_name: str,
                     lr: float = DEFAULT_LR) -> torch.optim.Optimizer:
     """8-bit AdamW for Llama (memory pressure), standard AdamW otherwise."""
-    if "llama" in model_name.lower():
+    if model_family(model_name) == "llama":
         import bitsandbytes as bnb
         log.info("optimizer: bnb.AdamW8bit lr=%.2e (llama)", lr)
         return bnb.optim.AdamW8bit(hf_model.parameters(), lr=lr, weight_decay=0.01)

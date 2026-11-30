@@ -2,10 +2,11 @@ import json
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Any, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
+DEFAULT_NEUTRAL_PATH = DATA_DIR / "neutral_sentences.json"
 
 
 def _load_json(path: Path | str) -> Any:
@@ -43,7 +44,6 @@ class ConceptDataset:
             self,
             concept_name: str,
             concept_path: Path | str = DATA_DIR / "concept_sentences.json",
-            neutral_path: Path | str = DATA_DIR / "neutral_sentences.json",
             neutral_sample_seed: Optional[int] = None,
     ) -> None:
         self.concept_name = concept_name
@@ -55,7 +55,7 @@ class ConceptDataset:
             if s:
                 self.data.append((s, concept_name))
 
-        neutral_data = _load_json_list(neutral_path)
+        neutral_data = _load_json_list(DEFAULT_NEUTRAL_PATH)
         neutral_pairs = [(obj["sentence"], "Neutral") for obj in neutral_data if obj.get("sentence")]
         # When a seed is given, reorder the neutral sentences with a fixed-seed
         # shuffle; otherwise keep file order.
@@ -69,16 +69,6 @@ class ConceptDataset:
 
     def __getitem__(self, idx: int) -> Tuple[str, str]:
         return self.data[idx]
-
-    def get_batches(self, batch_size: int) -> List[dict]:
-        batches: List[dict] = []
-        for i in range(0, len(self.data), batch_size):
-            batch = self.data[i: i + batch_size]
-            if not batch:
-                continue
-            prompts, labels = zip(*batch)
-            batches.append({"prompt": list(prompts), "label": list(labels)})
-        return batches
 
     def as_forget_retain(self, seed: Optional[int] = None) -> dict:
         """Return sentences split by role: ``{"forget": [...], "retain": [...]}``.

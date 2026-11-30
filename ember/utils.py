@@ -7,9 +7,8 @@ by ``train_mf_features.py`` and ``interpret_features.py``.
 import json
 import os
 import re
-import pickle
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
 import pandas as pd

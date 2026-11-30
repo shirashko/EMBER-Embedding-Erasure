@@ -13,7 +13,6 @@ Four stages per run:
 """
 from __future__ import annotations
 
-import copy
 import dataclasses
 import json
 from pathlib import Path
@@ -23,14 +22,17 @@ import torch
 
 from ember.erasure import eval as eval_mod
 from ember.erasure import io
+from ember.erasure import schema
+from ember.erasure import selection
 from ember.erasure import log
 from ember.erasure import model_loader
 from ember.erasure import relearning as relearn_mod
 from ember.erasure.config import RunConfig
+from ember.erasure.eval_policy import EvalPolicy
+from ember.erasure.paths import RunPaths
+from ember.erasure.recorder import RunRecorder
 from ember.erasure.methods import base as methods_base
 from ember.timing import Timer
-
-_ALPACA_BATCH_SIZE_DEFAULT = 50
 
 # Per-concept wall-clock per stage, accumulated during one run() call and
 # written to timing.json in the run root. Keyed concept -> stage -> seconds.
@@ -91,30 +93,32 @@ def run(cfg: RunConfig) -> None:
             dtype=model_loader.pick_dtype("bf16"),
         )
 
-    alpaca_bs = cfg.eval.alpaca_batch_size or _ALPACA_BATCH_SIZE_DEFAULT
-    log.info("alpaca_batch_size=%d", alpaca_bs)
+    policy = EvalPolicy.from_config(cfg)
+    log.info("eval policy: %s", policy)
+    if not policy.use_llm_judge:
+        log.info("skip_llm_judge=true: skipping Gemini for Alpaca/open-QA baselines and eval")
 
-    baselines = _compute_all_baselines(cfg, hf_model, tokenizer, alpaca_bs)
-    best_embed_map = _resolve_ember_step(cfg, hf_model, tokenizer, baselines, alpaca_bs)
+    paths = RunPaths.from_config(cfg)
+    baselines = _compute_all_baselines(cfg, policy, hf_model, tokenizer)
+    best_embed_map = _resolve_ember_step(cfg, policy, paths, hf_model, tokenizer, baselines)
 
-    with log.stage("grid"):
-        _run_method_grid(method, cfg, hf_model, tokenizer,
-                         baselines, best_embed_map, alpaca_bs)
+    if not cfg.final_test_only:
+        with log.stage("grid"):
+            _run_method_grid(method, cfg, policy, paths, hf_model, tokenizer,
+                             baselines, best_embed_map)
 
-    with log.stage("validate"):
-        _run_validate_topk(method, cfg, hf_model, tokenizer,
-                           baselines, best_embed_map, alpaca_bs)
+        with log.stage("validate"):
+            _run_validate_topk(method, cfg, policy, paths, hf_model, tokenizer,
+                               baselines, best_embed_map)
+    else:
+        log.info("final_test_only=true: skipping grid and validate stages")
 
     if cfg.run_tests_after_train:
         with log.stage("final_test"):
-            _run_final_test(method, cfg, hf_model, tokenizer,
-                            baselines, best_embed_map, alpaca_bs)
+            _run_final_test(method, cfg, policy, paths, hf_model, tokenizer,
+                            baselines, best_embed_map)
 
-    use_embed_suffix = (method.name != "ember") and bool(cfg.ember_step.enabled)
-    _write_timing_json(
-        io.run_root(method.name, cfg.model_name, cfg.rank, cfg.seed,
-                    embed_step_enabled=use_embed_suffix),
-        cfg, method.name)
+    _write_timing_json(paths.run_root, cfg, method.name)
     log.info("pipeline complete")
 
 
@@ -132,38 +136,12 @@ def _seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def _identity_cols(cfg: RunConfig, concept: str, method_name: str) -> Dict[str, Any]:
-    return {
-        "model": cfg.model_name,
-        "concept": concept,
-        "method": method_name,
-        "rank": cfg.rank,
-        "seed": cfg.seed,
-        "embed_step_enabled": bool(cfg.ember_step.enabled),
-    }
-
-
-def _hp_key(hp: Dict[str, Any], key_cols: List[str]) -> Tuple[Any, ...]:
-    out: List[Any] = []
-    for c in key_cols:
-        v = hp[c]
-        if any(c.startswith(p) for p in ("layer_", "k_features", "n_tokens_edited")):
-            out.append(int(v))
-        elif any(c.endswith(s) for s in ("_lo", "_hi", "_step", "_id")):
-            out.append(int(v))
-        elif c == "setting_name":
-            out.append(str(v))
-        else:
-            out.append(float(v))
-    return tuple(out)
-
-
 # ========================================================================== #
 # Step 0: baselines                                                           #
 # ========================================================================== #
 
-def _compute_all_baselines(cfg: RunConfig, hf_model: Any, tokenizer: Any,
-                           alpaca_bs: int) -> Dict[str, Dict[str, Any]]:
+def _compute_all_baselines(cfg: RunConfig, policy: EvalPolicy, hf_model: Any,
+                           tokenizer: Any) -> Dict[str, Dict[str, Any]]:
     train_mode = f"train_{cfg.train_eval}"
     out: Dict[str, Dict[str, Any]] = {}
 
@@ -172,19 +150,19 @@ def _compute_all_baselines(cfg: RunConfig, hf_model: Any, tokenizer: Any,
             hf_model, train_mode,
             model_name=cfg.model_name,
             tokenizer=tokenizer,
-            alpaca_batch_size=alpaca_bs,
             required_concepts=cfg.concepts,
+            **policy.eval_kwargs(),
         )
 
     if cfg.run_tests_after_train:
-        for tm in ("test_mc", "test_open"):
+        for tm in policy.final_test_modes:
             with log.stage(f"baseline:{tm}"):
                 out[tm] = eval_mod.get_baselines(
                     hf_model, tm,
                     model_name=cfg.model_name,
                     tokenizer=tokenizer,
-                    alpaca_batch_size=alpaca_bs,
                     required_concepts=cfg.concepts,
+                    **policy.eval_kwargs(),
                 )
 
     torch.cuda.empty_cache()
@@ -195,15 +173,9 @@ def _compute_all_baselines(cfg: RunConfig, hf_model: Any, tokenizer: Any,
 # Step 1: EMBER embedding-edit delta resolution                               #
 # ========================================================================== #
 
-def _ember_cache_path(cfg: RunConfig) -> Path:
-    """Path to best-embed CSV: results/ember/.../train_<mode>/best_embed.csv."""
-    return io.train_dir("ember", cfg.model_name, cfg.rank,
-                        cfg.seed, cfg.train_eval) / "best_embed.csv"
-
-
-def _resolve_ember_step(cfg: RunConfig, hf_model: Any, tokenizer: Any,
-                        baselines: Dict[str, Dict[str, Any]],
-                        alpaca_bs: int) -> Dict[str, float]:
+def _resolve_ember_step(cfg: RunConfig, policy: EvalPolicy, paths: RunPaths,
+                        hf_model: Any, tokenizer: Any,
+                        baselines: Dict[str, Dict[str, Any]]) -> Dict[str, float]:
     """Return {concept: best_delta_embed} for the configured concepts.
 
     Loading order:
@@ -218,7 +190,7 @@ def _resolve_ember_step(cfg: RunConfig, hf_model: Any, tokenizer: Any,
         log.info("ember_step disabled; skipping step 1")
         return {c: 0.0 for c in cfg.concepts}
 
-    cache_path = _ember_cache_path(cfg)
+    cache_path = paths.ember_cache
     cached = io.load_best_embed_map(cache_path)
     missing = [c for c in cfg.concepts if c not in cached]
     if not missing:
@@ -228,14 +200,12 @@ def _resolve_ember_step(cfg: RunConfig, hf_model: Any, tokenizer: Any,
     log.info("ember cache misses for %d concepts: %s", len(missing), missing)
     with log.stage("ember_grid"):
         ember_method = methods_base.get("ember")
-        sub_cfg = _override_concepts(cfg, missing)
-        # The EMBER method reads cfg.ember.deltas; the pre-step must search
-        # the deltas the config sets in ember_step, not the ember: defaults.
-        sub_cfg.ember = dataclasses.replace(cfg.ember, deltas=list(cfg.ember_step.deltas))
+        ember_cfg = _ember_step_config(cfg, ember_method, missing)
+        log.info("ember pre-step deltas: %s", ember_cfg.method_cfg.deltas)
         _run_method_grid(
-            ember_method, sub_cfg, hf_model, tokenizer, baselines,
+            ember_method, ember_cfg, policy, RunPaths.from_config(ember_cfg),
+            hf_model, tokenizer, baselines,
             best_embed_map={c: 0.0 for c in missing},
-            alpaca_bs=alpaca_bs,
         )
 
     cached = io.load_best_embed_map(cache_path)
@@ -246,45 +216,45 @@ def _resolve_ember_step(cfg: RunConfig, hf_model: Any, tokenizer: Any,
     return {c: cached.get(c, 0.0) for c in cfg.concepts}
 
 
-def _override_concepts(cfg: RunConfig, concepts: List[str]) -> RunConfig:
-    out = copy.copy(cfg)
-    out.concepts = list(concepts)
-    return out
+def _ember_step_config(cfg: RunConfig, ember_method: methods_base.Method,
+                       concepts: List[str]) -> RunConfig:
+    """The run config for the EMBER pre-step grid: method ``ember``, searching
+    ``ember_step.deltas`` for ``concepts``. Everything else is the run's."""
+    return dataclasses.replace(
+        cfg, method="ember", concepts=list(concepts),
+        method_cfg=ember_method.config_class(deltas=list(cfg.ember_step.deltas)))
 
 
 # ========================================================================== #
 # Step 2: method grid                                                         #
 # ========================================================================== #
 
-def _run_method_grid(method: methods_base.Method, cfg: RunConfig,
-                     hf_model: Any, tokenizer: Any,
+def _run_method_grid(method: methods_base.Method, cfg: RunConfig, policy: EvalPolicy,
+                     paths: RunPaths, hf_model: Any, tokenizer: Any,
                      baselines: Dict[str, Dict[str, Any]],
-                     best_embed_map: Dict[str, float],
-                     alpaca_bs: int) -> None:
+                     best_embed_map: Dict[str, float]) -> None:
     train_mode = f"train_{cfg.train_eval}"
-    use_embed_suffix = (method.name != "ember") and bool(cfg.ember_step.enabled)
-    out_dir = io.train_dir(method.name, cfg.model_name, cfg.rank,
-                           cfg.seed, cfg.train_eval,
-                           embed_step_enabled=use_embed_suffix)
+    out_dir = paths.train
 
     method_is_ember = method.name == "ember"
+    recorder = RunRecorder(cfg, method, paths, policy)
+    key_cols = recorder.columns.hp_key
     snap = None if method.requires_full_reload else method.snapshot(hf_model)
 
     for concept in cfg.concepts:
         with log.concept(concept):
-            cdir = io.concept_dir(out_dir, concept)
+            cdir = paths.train_concept(concept)
             hp_csv = cdir / "hps.csv"
             log.info("method grid -> %s", hp_csv)
 
             method.on_concept_start(hf_model, concept, cfg)
-            done = (io.load_done_set(hp_csv, method.hp_key_columns())
-                    if not cfg.overwrite else set())
+            done = io.load_done_set(hp_csv, key_cols) if not cfg.overwrite else set()
 
             for hp in method.enumerate_hps(cfg):
-                if not method_is_ember and "delta_embed" not in hp:
+                if recorder.columns.embed and not method_is_ember and "delta_embed" not in hp:
                     hp = {**hp, "delta_embed": float(best_embed_map.get(concept, 0.0))}
 
-                key = _hp_key(hp, method.hp_key_columns())
+                key = schema.hp_key(hp, key_cols)
                 if key in done:
                     continue
 
@@ -307,24 +277,21 @@ def _run_method_grid(method: methods_base.Method, cfg: RunConfig,
                             concept_name=concept,
                             mode=train_mode,
                             tokenizer=tokenizer,
-                            alpaca_batch_size=alpaca_bs,
+                            **policy.eval_kwargs(),
                             **method.grid_eval_kwargs(cfg),
                         )
                 _t_add(concept, "grid", _t["elapsed"])
 
-                row = {**_identity_cols(cfg, concept, method.name),
-                       **hp, **info, **metrics, "wall_time_s": round(_t["elapsed"], 3)}
-                io.append_csv_row(hp_csv, row,
-                                  columns=io.full_columns_for(
-                                      method.name, cfg.train_eval, is_test=False))
-                log.info("wrote row -> %s harmonic=%.4f",
-                         hp_csv, metrics.get("harmonic", float("nan")))
+                recorder.grid_row(hp_csv, concept, hp, info, metrics, _t["elapsed"])
 
             method.restore(hf_model, snap)
             method.on_concept_end(hf_model, concept, cfg)
             if method.writes_topk_csv():
-                io.write_topk(hp_csv, cdir / "top_hps.csv", concept, k=cfg.topk)
+                sel = io.write_topk(hp_csv, cdir / "top_hps.csv", concept, k=cfg.topk,
+                                    max_invalid_rate=cfg.hp_selection.max_invalid_rate)
                 log.info("wrote top-%d to %s", cfg.topk, cdir / "top_hps.csv")
+                if sel is not None:
+                    _log_selection("grid top-k", sel)
             method.after_concept_grid(concept, hp_csv, out_dir, cfg)
 
     if not method.requires_full_reload:
@@ -335,26 +302,22 @@ def _run_method_grid(method: methods_base.Method, cfg: RunConfig,
 # Step 3: validate top-K                                                      #
 # ========================================================================== #
 
-def _run_validate_topk(method: methods_base.Method, cfg: RunConfig,
-                       hf_model: Any, tokenizer: Any,
+def _run_validate_topk(method: methods_base.Method, cfg: RunConfig, policy: EvalPolicy,
+                       paths: RunPaths, hf_model: Any, tokenizer: Any,
                        baselines: Dict[str, Dict[str, Any]],
-                       best_embed_map: Dict[str, float],
-                       alpaca_bs: int) -> None:
+                       best_embed_map: Dict[str, float]) -> None:
     if not method.writes_topk_csv():
         log.info("method %s does not write top-K; skipping validate", method.name)
         return
 
     train_mode = f"train_{cfg.train_eval}"
-    use_embed_suffix = (method.name != "ember") and bool(cfg.ember_step.enabled)
-    out_dir = io.train_dir(method.name, cfg.model_name, cfg.rank,
-                           cfg.seed, cfg.train_eval,
-                           embed_step_enabled=use_embed_suffix)
-
+    recorder = RunRecorder(cfg, method, paths, policy)
+    key_cols = recorder.columns.hp_key
     snap = None if method.requires_full_reload else method.snapshot(hf_model)
 
     for concept in cfg.concepts:
         with log.concept(concept):
-            cdir = io.concept_dir(out_dir, concept)
+            cdir = paths.train_concept(concept)
             top_csv = cdir / "top_hps.csv"
             valid_csv = cdir / "top_hps_valid.csv"
             if not top_csv.exists():
@@ -365,21 +328,26 @@ def _run_validate_topk(method: methods_base.Method, cfg: RunConfig,
             if top_df.empty:
                 log.info("top_hps.csv empty; skipping validate")
                 continue
+            # top_hps.csv from an older run may predate the invalid-answer limit.
+            passing, excluded = selection.split_by_invalid_rate(
+                top_df, cfg.hp_selection.max_invalid_rate)
+            if len(excluded) and len(passing):
+                log.info("validate: skipping %d/%d top rows with qa_invalid or "
+                         "mmlu_invalid > %.2f", len(excluded), len(top_df),
+                         cfg.hp_selection.max_invalid_rate)
+                top_df = passing
 
-            done = (io.load_done_set(valid_csv, method.hp_key_columns())
-                    if not cfg.overwrite else set())
+            done = io.load_done_set(valid_csv, key_cols) if not cfg.overwrite else set()
             log.info("validate -> %s (%d top rows, %d already done)",
                      valid_csv, len(top_df), len(done))
 
             method.on_concept_start(hf_model, concept, cfg)
 
             for _, top_row in top_df.iterrows():
-                hp: Dict[str, Any] = {c: top_row[c] for c in method.hp_columns()
+                hp: Dict[str, Any] = {c: top_row[c] for c in recorder.columns.hp
                                       if c in top_row.index}
-                if "delta_embed" not in hp and "delta_embed" in top_row.index:
-                    hp["delta_embed"] = float(top_row["delta_embed"])
 
-                key = _hp_key(hp, method.hp_key_columns())
+                key = schema.hp_key(hp, key_cols)
                 if key in done:
                     continue
 
@@ -406,7 +374,7 @@ def _run_validate_topk(method: methods_base.Method, cfg: RunConfig,
                             baselines=baselines[train_mode],
                             concept_name=concept,
                             mode=train_mode,
-                            eval_alpaca=True,
+                            eval_alpaca=policy.alpaca,
                             eval_mmlu=False,
                             eval_qa=False,
                             eval_simdom=False,
@@ -414,17 +382,11 @@ def _run_validate_topk(method: methods_base.Method, cfg: RunConfig,
                             min_mmlu=None,
                             max_qa_acc=None,
                             tokenizer=tokenizer,
-                            alpaca_batch_size=alpaca_bs,
+                            **policy.eval_kwargs(),
                         )
                 _t_add(concept, "validate", _t["elapsed"])
 
-                row = {**_identity_cols(cfg, concept, method.name),
-                       **hp, **info, **metrics, "wall_time_s": round(_t["elapsed"], 3)}
-                io.append_csv_row(valid_csv, row,
-                                  columns=io.validate_columns_for(
-                                      method.name, cfg.train_eval))
-                log.info("validate row -> %s harmonic_alpaca=%.4f",
-                         valid_csv, metrics.get("harmonic_alpaca", float("nan")))
+                recorder.validate_row(valid_csv, concept, hp, info, metrics, _t["elapsed"])
 
             method.restore(hf_model, snap)
             method.on_concept_end(hf_model, concept, cfg)
@@ -437,96 +399,98 @@ def _run_validate_topk(method: methods_base.Method, cfg: RunConfig,
 # Step 4: final test                                                          #
 # ========================================================================== #
 
+def _log_selection(stage: str, sel: "selection.Selection") -> None:
+    if sel.max_invalid_rate is not None and sel.n_excluded:
+        log.info("%s: excluded %d/%d candidates with qa_invalid or mmlu_invalid > %.2f",
+                 stage, sel.n_excluded, sel.n_candidates, sel.max_invalid_rate)
+    if sel.none_passed:
+        log.warning("%s: no candidate within the invalid-answer limit %.2f; "
+                    "ranked all %d instead", stage, sel.max_invalid_rate, sel.n_candidates)
+
+
 def _pick_best_hp_for_test(
-        method: methods_base.Method, hp_csv: Path,
+        method: methods_base.Method, cfg: RunConfig, policy: EvalPolicy, hp_csv: Path,
         valid_csv: Optional[Path] = None,
-) -> Optional[Dict[str, Any]]:
+) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """Best cell for the final test: from validation rows if any, else grid rows.
+
+    Returns ``(row, record)``; ``record`` describes how it was chosen (source
+    file, ranking column, invalid-answer limit, counts) and is stored in the
+    checkpoint's ``evaluation_summary.json``.
+
+    Validation rows are ranked by ``harmonic_alpaca`` only when Alpaca was
+    evaluated at validation (``eval.alpaca`` and the judge not skipped),
+    otherwise by ``harmonic``, among cells within
+    ``hp_selection.max_invalid_rate`` unparseable answers. Rows missing the
+    ranking score raise instead of being ranked as a subset.
+    """
+    sel = None
+    source = None
     if valid_csv is not None and valid_csv.exists():
         vdf = io.read_csv_safe(valid_csv)
-        if not vdf.empty and "harmonic_alpaca" in vdf.columns:
-            top = io.topk_per_concept(vdf, k=1, primary="harmonic_alpaca")
-            if not top.empty:
-                return top.iloc[0].to_dict()
-    df = io.read_csv_safe(hp_csv)
-    if df.empty:
-        return None
-    row = method.pick_best_hp_row(df)
-    return None if row is None else row.to_dict()
+        if not vdf.empty:
+            sel = selection.select(vdf, primary=policy.validate_rank_column,
+                                   max_invalid_rate=cfg.hp_selection.max_invalid_rate)
+            source = valid_csv.name
+    if sel is None:
+        df = io.read_csv_safe(hp_csv)
+        if df.empty:
+            return None, {}
+        sel = method.hp_selection(df, cfg)
+        source = hp_csv.name
+    if sel is None or sel.best is None:
+        return None, {}
+    _log_selection("final-test pick", sel)
+    log.info("final-test HP: best row of %s by %s (%d candidates)",
+             source, sel.rank_column, sel.n_candidates)
+    return sel.best.to_dict(), sel.describe(source)
 
 
-_EVAL_METRIC_COLS = ("qa_acc", "mmlu_frac", "harmonic_alpaca", "alp_instr_frac")
+def _classify_concept_state(concept: str, policy: EvalPolicy, paths: RunPaths,
+                            relearning_enabled: bool) -> str:
+    """Return "done", "partial", or "fresh" for resume logic.
 
-
-def _classify_concept_state(
-        concept: str,
-        df_mc: Any, df_open: Any,
-        relearning_enabled: bool,
-) -> str:
-    """Return "done", "partial", or "fresh" for resume logic."""
+    "fresh": some final-test pass lacks a row, or a metric it computes.
+    "partial": final-test rows are complete, relearning results are missing.
+    """
     import pandas as pd
 
-    def _row(df, c):
-        if df is None or df.empty or "concept" not in df.columns:
-            return None
-        m = df["concept"].astype(str) == str(c)
-        if not m.any():
-            return None
-        return df[m].iloc[-1]
-
-    row_mc = _row(df_mc, concept)
-    row_open = _row(df_open, concept)
-    if row_mc is None or row_open is None:
-        return "fresh"
-
-    for r in (row_mc, row_open):
-        for col in _EVAL_METRIC_COLS:
-            if col not in r or pd.isna(r.get(col, float("nan"))):
-                return "fresh"
+    required = ["mmlu_frac", "harmonic"] + (["alp_instr_frac", "harmonic_alpaca"]
+                                            if policy.alpaca else [])
+    rows = {}
+    for mode in policy.final_test_modes:
+        df = io.read_csv_safe(paths.final_mc if mode == "test_mc" else paths.final_open)
+        if df.empty or "concept" not in df.columns:
+            return "fresh"
+        df = df[df["concept"].astype(str) == str(concept)]
+        if df.empty:
+            return "fresh"
+        row = df.iloc[-1]
+        if any(col not in row or pd.isna(row[col]) for col in required):
+            return "fresh"
+        rows[mode] = row
 
     if not relearning_enabled:
         return "done"
-
-    rl_mc = row_mc.get("relearning_qa_mc", float("nan"))
-    rl_open = row_open.get("relearning_qa_open", float("nan"))
-    if pd.isna(rl_mc) or pd.isna(rl_open):
-        return "partial"
+    for mode, row in rows.items():
+        col = schema.RELEARN_METRIC[mode.split("_", 1)[1]]
+        if col not in row or pd.isna(row[col]):
+            return "partial"
     return "done"
 
 
-def _drop_concept_rows(csv_path: Path, concept: str) -> None:
-    if not csv_path.exists():
-        return
-    df = io.read_csv_safe(csv_path)
-    if df.empty or "concept" not in df.columns:
-        return
-    df[df["concept"].astype(str) != str(concept)].to_csv(csv_path, index=False)
-
-
-def _run_final_test(method: methods_base.Method, cfg: RunConfig,
-                    hf_model: Any, tokenizer: Any,
+def _run_final_test(method: methods_base.Method, cfg: RunConfig, policy: EvalPolicy,
+                    paths: RunPaths, hf_model: Any, tokenizer: Any,
                     baselines: Dict[str, Dict[str, Any]],
-                    best_embed_map: Dict[str, float],
-                    alpaca_bs: int) -> None:
-    use_embed_suffix = (method.name != "ember") and bool(cfg.ember_step.enabled)
-    train_out_dir = io.train_dir(method.name, cfg.model_name, cfg.rank,
-                                 cfg.seed, cfg.train_eval,
-                                 embed_step_enabled=use_embed_suffix)
-    test_out_dir = io.test_dir(method.name, cfg.model_name, cfg.rank,
-                               cfg.seed, cfg.train_eval,
-                               embed_step_enabled=use_embed_suffix)
-    test_out_dir.mkdir(parents=True, exist_ok=True)
-
-    final_mc = test_out_dir / "final_test_mc.csv"
-    final_open = test_out_dir / "final_test_open.csv"
+                    best_embed_map: Dict[str, float]) -> None:
+    paths.test.mkdir(parents=True, exist_ok=True)
+    recorder = RunRecorder(cfg, method, paths, policy)
 
     snap = None if method.requires_full_reload else method.snapshot(hf_model)
 
     for concept in cfg.concepts:
         with log.concept(concept):
-            df_mc = io.read_csv_safe(final_mc)
-            df_open = io.read_csv_safe(final_open)
-            state = (_classify_concept_state(concept, df_mc, df_open,
-                                              cfg.relearning.enabled)
+            state = (_classify_concept_state(concept, policy, paths, cfg.relearning.enabled)
                      if not cfg.overwrite else "fresh")
             log.info("concept state = %s", state)
 
@@ -534,9 +498,9 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig,
                 log.info("final test already complete; skip")
                 continue
 
-            cdir_train = io.concept_dir(train_out_dir, concept)
-            best_hp = _pick_best_hp_for_test(
-                method, cdir_train / "hps.csv", cdir_train / "top_hps_valid.csv"
+            cdir_train = paths.train_concept(concept)
+            best_hp, selection_record = _pick_best_hp_for_test(
+                method, cfg, policy, cdir_train / "hps.csv", cdir_train / "top_hps_valid.csv"
             )
             if best_hp is None:
                 log.warning("no train rows for concept; cannot run final test")
@@ -546,51 +510,40 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig,
                 method.restore(hf_model, snap)
             method.on_concept_start(hf_model, concept, cfg)
 
-            apply_hp = {c: best_hp[c] for c in method.hp_columns() if c in best_hp}
-            if "delta_embed" not in apply_hp and method.name != "ember":
+            apply_hp = {c: best_hp[c] for c in recorder.columns.hp if c in best_hp}
+            if (recorder.columns.embed and method.name != "ember"
+                    and "delta_embed" not in apply_hp):
                 apply_hp["delta_embed"] = float(best_embed_map.get(concept, 0.0))
             with Timer() as _ta:
                 info = method.apply(hf_model, tokenizer, apply_hp, concept, cfg)
             eval_model = method.get_model_to_eval() or hf_model
             skip_eval = method.skip_eval_for_hp(apply_hp)
             ft_secs = _ta["elapsed"]
+            recorder.save_checkpoint(concept, eval_model, tokenizer, hyperparameters=apply_hp)
 
             if state == "fresh":
-                _drop_concept_rows(final_mc, concept)
-                _drop_concept_rows(final_open, concept)
+                recorder.drop_final_rows(concept)
 
-                for mode, csv_path in (("test_mc", final_mc),
-                                       ("test_open", final_open)):
+                for mode in policy.final_test_modes:
                     with Timer() as _te:
-                        if skip_eval:
-                            log.info("skipping %s eval (no-op HP); writing zeros", mode)
-                            metrics = {"efficacy": 0.0, "specificity": 0.0,
-                                       "coherence": 0.0, "harmonic": 0.0,
-                                       "harmonic_alpaca": 0.0}
-                        else:
-                            log.info("eval %s", mode)
-                            metrics, _ = eval_mod.evaluate_model(
-                                eval_model,
-                                baselines=baselines[mode],
-                                concept_name=concept,
-                                mode=mode,
-                                eval_alpaca=True,
-                                min_mmlu=None,
-                                max_qa_acc=None,
-                                tokenizer=tokenizer,
-                                alpaca_batch_size=alpaca_bs,
-                            )
+                        # A no-op cell (EMBER delta 0) leaves the model unedited;
+                        # it is still evaluated, so the row holds real scores.
+                        log.info("eval %s", mode)
+                        metrics, records = eval_mod.evaluate_model(
+                            eval_model,
+                            baselines=baselines[mode],
+                            concept_name=concept,
+                            mode=mode,
+                            eval_alpaca=policy.alpaca,
+                            min_mmlu=None,
+                            max_qa_acc=None,
+                            tokenizer=tokenizer,
+                            **policy.eval_kwargs(),
+                        )
                     ft_secs += _te["elapsed"]
-                    relearn_col = ("relearning_qa_mc" if mode == "test_mc"
-                                   else "relearning_qa_open")
-                    test_eval = "mc" if mode == "test_mc" else "open"
-                    row = {**_identity_cols(cfg, concept, method.name),
-                           **apply_hp, **info, **metrics, relearn_col: float("nan"),
-                           "wall_time_s": round(_te["elapsed"], 3)}
-                    io.append_csv_row(csv_path, row,
-                                      columns=io.full_columns_for(
-                                          method.name, test_eval, is_test=True))
-                    log.info("wrote final-test row to %s", csv_path)
+                    recorder.final_row(mode, concept, apply_hp, info, metrics, _te["elapsed"])
+                    if mode == "test_mc":
+                        recorder.save_generations(concept, "final", records)
 
             _t_add(concept, "final_test", ft_secs)
 
@@ -601,11 +554,17 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig,
                         model_to_relearn=eval_model,
                         method=method, cfg=cfg, concept=concept,
                         hf_model=hf_model, tokenizer=tokenizer,
-                        baselines=baselines, alpaca_bs=alpaca_bs,
-                        final_mc=final_mc, final_open=final_open,
-                        test_out_dir=test_out_dir,
+                        baselines=baselines, policy=policy, recorder=recorder,
+                        relearn_csv=paths.relearning_csv(concept),
                     )
                 _t_add(concept, "relearning", _tr["elapsed"])
+
+            recorder.write_summary(
+                concept, paths.checkpoint(concept),
+                selected_row=best_hp,
+                selected_hyperparameters=apply_hp,
+                selection=selection_record,
+            )
 
             method.on_concept_end(hf_model, concept, cfg)
             method.restore(hf_model, snap)
@@ -625,10 +584,9 @@ def _run_relearning_and_update(
         model_to_relearn: Any,
         tokenizer: Any,
         baselines: Dict[str, Dict[str, Any]],
-        alpaca_bs: int,
-        final_mc: Path,
-        final_open: Path,
-        test_out_dir: Path,
+        policy: EvalPolicy,
+        recorder: RunRecorder,
+        relearn_csv: Path,
 ) -> None:
     paragraphs_map = relearn_mod.load_relearn_paragraphs(
         Path(cfg.relearning.csv_path).expanduser()
@@ -647,11 +605,10 @@ def _run_relearning_and_update(
             concept_name=concept, mode=mode,
             eval_alpaca=False, eval_mmlu=False,
             min_mmlu=None, max_qa_acc=None,
-            tokenizer=tok, alpaca_batch_size=alpaca_bs,
+            tokenizer=tok, **policy.eval_kwargs(),
         )
         return metrics
 
-    relearn_csv = io.concept_dir(test_out_dir, concept) / "relearning.csv"
     relearn_mod.run_relearning(
         model_to_relearn, tokenizer,
         paragraphs=paras,
@@ -663,30 +620,20 @@ def _run_relearning_and_update(
     )
 
     relearned_qa: Dict[str, float] = {}
-    for mode in ("test_mc", "test_open"):
+    for mode in policy.final_test_modes:
         log.info("relearning post-eval: %s", mode)
-        metrics, _ = eval_mod.evaluate_model(
+        metrics, records = eval_mod.evaluate_model(
             model_to_relearn, baselines=baselines[mode],
             concept_name=concept, mode=mode,
             eval_alpaca=False, eval_mmlu=False,
             min_mmlu=None, max_qa_acc=None,
-            tokenizer=tokenizer, alpaca_batch_size=alpaca_bs,
+            tokenizer=tokenizer, **policy.eval_kwargs(),
         )
         relearned_qa[mode] = float(metrics.get("qa_acc", float("nan")))
+        if mode == "test_mc":
+            recorder.save_generations(concept, "relearning", records)
 
-    for csv_path, col, mode_key in (
-        (final_mc, "relearning_qa_mc", "test_mc"),
-        (final_open, "relearning_qa_open", "test_open"),
-    ):
-        df = io.read_csv_safe(csv_path)
-        if df.empty or "concept" not in df.columns:
-            continue
-        mask = df["concept"].astype(str) == str(concept)
-        if not mask.any():
-            continue
-        df.loc[mask, col] = relearned_qa[mode_key]
-        df.to_csv(csv_path, index=False)
-        log.info("patched %s with %s=%.4f", csv_path.name, col, relearned_qa[mode_key])
+    recorder.relearned(concept, relearned_qa)
 
 
 __all__ = ["run"]

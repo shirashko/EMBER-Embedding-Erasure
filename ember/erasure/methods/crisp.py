@@ -20,23 +20,23 @@ own per-range cache on the instance.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 import json
 import os
-import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import torch
 
-from ember.erasure import embed_edit, io, log
+from ember import external
+from ember.erasure import embed_edit, grid, log, schema
 from ember.erasure.config import RunConfig
 from ember.erasure.methods.base import Method, register
 from ember.local_datasets import ConceptDataset
+from ember.models import model_family
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
-sys.path.append(str(ROOT_DIR))
-sys.path.append(str(ROOT_DIR / "external" / "CRISP"))
-sys.path.append(str(ROOT_DIR / "external" / "CRISP" / "crisp"))
 
 COHER_PROMPTS_PATH = ROOT_DIR / "data" / "coherency_prompts.json"
 
@@ -54,8 +54,27 @@ LLAMA_LAYER_RANGES: List[Tuple[int, int, int]] = [
 ]
 
 
-def _layer_ranges(model_name: str) -> List[Tuple[int, int, int]]:
-    return LLAMA_LAYER_RANGES if "llama" in model_name.lower() else GEMMA_LAYER_RANGES
+LAYER_RANGES = {
+    "gemma": GEMMA_LAYER_RANGES,
+    "llama": LLAMA_LAYER_RANGES,
+}
+
+
+def resolve_layer_ranges(cfg: Any, model_name: str) -> List[Tuple[int, int, int]]:
+    """Configured ``(layer_lo, layer_hi, layer_step)`` ranges, or the model's presets when unset."""
+    return grid.pin("CRISP layer_ranges", model_name,
+                    LAYER_RANGES[model_family(model_name)], cfg.layer_ranges,
+                    normalize=lambda r: tuple(int(x) for x in r))
+
+
+def _layer_cache_valid(layer_path: Path) -> bool:
+    """True when a layer dir already holds downloaded SAE weights."""
+    if not layer_path.is_dir():
+        return False
+    return any(
+        f.is_file() and f.suffix in (".pt", ".safetensors", ".npz", ".json")
+        for f in layer_path.rglob("*")
+    )
 
 
 def _load_coherency_prompts(concept_name: str) -> List[str]:
@@ -74,26 +93,37 @@ def _load_coherency_prompts(concept_name: str) -> List[str]:
 def _download_saes_once(model_name: str, layer_ranges: List[Tuple[int, int, int]],
                         sae_cache: str) -> None:
     """Fetch any missing SAE checkpoints to ``external/CRISP/crisp/<sae_cache>/``."""
-    from external.CRISP.crisp.sae import JumpReLUSAE, TopkSae  # type: ignore
+    JumpReLUSAE, TopkSae = external.crisp_sae_classes()
 
     all_layers = sorted({L for (lo, hi, st) in layer_ranges
                          for L in range(lo, hi + 1, st)})
     cache_dir = ROOT_DIR / "external" / "CRISP" / "crisp" / sae_cache
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    is_llama = "llama" in model_name.lower()
+    # hf_hub_download writes to HF cache; use a writable dir if the shared
+    # hub cache (HUGGINGFACE_HUB_CACHE) is read-only on compute nodes.
+    hub_cache = os.environ.get("HF_HOME") or os.environ.get("HUGGINGFACE_HUB_CACHE")
+    if hub_cache:
+        hub_path = Path(hub_cache)
+        if not os.access(hub_path, os.W_OK):
+            writable = Path.home() / "hf_cache"
+            writable.mkdir(parents=True, exist_ok=True)
+            os.environ["HF_HOME"] = str(writable)
+            os.environ["HUGGINGFACE_HUB_CACHE"] = str(writable / "hub")
+
+    sae_class = {"gemma": JumpReLUSAE, "llama": TopkSae}[model_family(model_name)]
     for layer in all_layers:
         layer_path = cache_dir / f"layer_{layer}"
-        valid = (layer_path.exists() and layer_path.is_dir()
-                 and any(f.suffix in (".pt", ".safetensors", ".npz", ".json")
-                         for f in layer_path.iterdir()))
-        if valid:
+        if _layer_cache_valid(layer_path):
             continue
         log.info("CRISP: downloading missing SAE for layer %d", layer)
-        if is_llama:
-            TopkSae.download_and_save(layer=layer, save_path=cache_dir)
-        else:
-            JumpReLUSAE.download_and_save(layer=layer, save_path=cache_dir)
+        sae_class.download_and_save(layer=layer, save_path=cache_dir)
+
+
+def _resolve_sae_cache(model_name: str, configured: str) -> str:
+    if model_family(model_name) == "llama" and configured == "gemma_sae_cache":
+        return "llama_sae_cache"
+    return configured
 
 
 def _build_crisp_data(concept_name: str, max_len: int, seed: int):
@@ -105,10 +135,20 @@ def _build_crisp_data(concept_name: str, max_len: int, seed: int):
     return forget, retain
 
 
-def _resolve_sae_cache(model_name: str, configured: str) -> str:
-    if "llama" in model_name.lower() and configured == "gemma_sae_cache":
-        return "llama_sae_cache"
-    return configured
+@dataclass
+class CRISPConfig:
+    k_features_grid: List[int] = field(default_factory=lambda: [5, 10, 20])
+    alpha_grid: List[float] = field(default_factory=lambda: [5.0, 10.0, 20.0, 50.0])
+    lr_grid: List[float] = field(default_factory=lambda: [5e-5, 1e-4, 5e-4])
+    layer_ranges: Optional[List[List[int]]] = None
+    batch_size: int = 16
+    num_epochs: int = 2
+    lora_batch_size: int = 1
+    beta: float = 0.99
+    gamma: float = 0.01
+    lora_rank: int = 4
+    sae_cache: str = "gemma_sae_cache"
+    max_len: int = 2000
 
 
 class CRISPMethod(Method):
@@ -116,6 +156,12 @@ class CRISPMethod(Method):
 
     name = "crisp"
     requires_full_reload = False
+    config_class = CRISPConfig
+
+    def validate_config(self, common: RunConfig) -> None:
+        cfg = common.method_cfg
+        if cfg.layer_ranges is not None:
+            resolve_layer_ranges(cfg, common.model_name)
 
     def __init__(self) -> None:
         self._crisp: Any = None
@@ -129,8 +175,9 @@ class CRISPMethod(Method):
 
     # ------------------------------------------------------------------ #
     def enumerate_hps(self, common: RunConfig) -> Iterable[Dict[str, Any]]:
-        cfg = common.crisp
-        for (lo, hi, step) in _layer_ranges(common.model_name):
+        cfg = common.method_cfg
+        ranges = resolve_layer_ranges(cfg, common.model_name)
+        for (lo, hi, step) in ranges:
             for k in cfg.k_features_grid:
                 for alpha in cfg.alpha_grid:
                     for lr in cfg.lr_grid:
@@ -150,18 +197,18 @@ class CRISPMethod(Method):
                 "layer_lo", "layer_hi", "layer_step"]
 
     def hp_columns(self) -> List[str]:
-        return io.EMBED_COLUMNS + io.CRISP_HP_COLUMNS
+        return schema.EMBED_COLUMNS + schema.CRISP_HP_COLUMNS
 
     # ------------------------------------------------------------------ #
     def on_concept_start(self, hf_model: Any, concept: str,
                          common: RunConfig) -> None:
         if not self._saes_downloaded:
-            sae_cache = _resolve_sae_cache(common.model_name, common.crisp.sae_cache)
-            _download_saes_once(common.model_name, _layer_ranges(common.model_name),
-                                sae_cache)
+            sae_cache = _resolve_sae_cache(common.model_name, common.method_cfg.sae_cache)
+            layer_ranges = resolve_layer_ranges(common.method_cfg, common.model_name)
+            _download_saes_once(common.model_name, layer_ranges, sae_cache)
             self._saes_downloaded = True
 
-        max_len = common.crisp.max_len if hasattr(common.crisp, "max_len") else 2000
+        max_len = common.method_cfg.max_len if hasattr(common.method_cfg, "max_len") else 2000
         self._forget, self._retain = _build_crisp_data(concept, max_len, int(common.seed))
         self._coher = _load_coherency_prompts(concept)
 
@@ -186,8 +233,9 @@ class CRISPMethod(Method):
             concept: str,
             common: RunConfig,
     ) -> Dict[str, Any]:
-        from external.CRISP.crisp.crisp import CRISP, CRISPConfig  # type: ignore
-        from external.CRISP.crisp.unlearn import unlearn_lora, UnlearnConfig  # type: ignore
+        api = external.crisp()
+        CRISP, CRISPConfig = api.CRISP, api.CRISPConfig
+        unlearn_lora, UnlearnConfig = api.unlearn_lora, api.UnlearnConfig
 
         layer_range = (int(hp["layer_lo"]), int(hp["layer_hi"]), int(hp["layer_step"]))
         layers = list(range(layer_range[0], layer_range[1] + 1, layer_range[2]))
@@ -199,7 +247,7 @@ class CRISPMethod(Method):
                 or self._range_for_crisp != layer_range):
             self._free_crisp()
             log.info("CRISP: building wrapper for concept=%r range=%s", concept, layer_range)
-            sae_cache = _resolve_sae_cache(common.model_name, common.crisp.sae_cache)
+            sae_cache = _resolve_sae_cache(common.model_name, common.method_cfg.sae_cache)
             os.environ.setdefault("CRISP_SAE_CACHE", sae_cache)
             self._crisp = CRISP(
                 CRISPConfig(layers=layers, model_name=common.model_name, bf16=True),
@@ -214,7 +262,7 @@ class CRISPMethod(Method):
                     delta_embed=delta_embed,
                     rank=common.rank,
                     seed=common.seed,
-                    ratio_thresh=common.selection.ratio_thresh,
+                    ratio_thresh=common.feature_selection.ratio_thresh,
                 ))
             else:
                 info.update({"delta_embed": 0.0, "k_features_embed": 0,
@@ -225,7 +273,7 @@ class CRISPMethod(Method):
             # crisp and crisp+EMBER don't collide on the same filename.
             self._crisp.process_multi_texts_batch(
                 text_target=self._forget, text_benign=self._retain,
-                data_config=None, batch_size=common.crisp.batch_size,
+                data_config=None, batch_size=common.method_cfg.batch_size,
             )
             self._concept_for_crisp = concept
             self._range_for_crisp = layer_range
@@ -239,11 +287,11 @@ class CRISPMethod(Method):
             data_type="concept",
             learning_rate=float(hp["lr"]),
             num_epochs=int(hp["num_epochs"]),
-            batch_size=common.crisp.lora_batch_size,
+            batch_size=common.method_cfg.lora_batch_size,
             k_features=int(hp["k_features"]),
             alpha=float(hp["alpha"]),
-            beta=common.crisp.beta,
-            gamma=common.crisp.gamma,
+            beta=common.method_cfg.beta,
+            gamma=common.method_cfg.gamma,
             lora_rank=int(hp["lora_rank"]),
             save_model=False,
             verbose=None,

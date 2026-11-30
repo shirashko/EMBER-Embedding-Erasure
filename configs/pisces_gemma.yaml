@@ -11,7 +11,7 @@ seed: 42
 topk: 15
 run_tests_after_train: true
 
-selection:
+feature_selection:
   ratio_thresh: 2.0
 
 ember_step:
@@ -22,7 +22,7 @@ pisces:
   values: [4.0, 7.0, 10.0, 13.0, 18.0, 21.0, 24.0, 30.0, 36.0, 42.0, 50.0, 60.0]
 
 eval:
-  alpaca: true
+  alpaca: false
   min_mmlu: 0.7
   max_qa_acc: 0.6
 

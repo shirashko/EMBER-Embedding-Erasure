@@ -11,7 +11,7 @@ seed: 42
 topk: 15
 run_tests_after_train: true
 
-selection:
+feature_selection:
   ratio_thresh: 2.0
   coverage_thresh: 0.95
 
@@ -25,7 +25,7 @@ snmf:
   out_deltas: [1.0, 4.0, 7.0, 10.0]
 
 eval:
-  alpaca: true
+  alpaca: false
   min_mmlu: 0.7
   max_qa_acc: 0.6
   alpaca_batch_size: 75

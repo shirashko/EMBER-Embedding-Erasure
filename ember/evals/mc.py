@@ -103,6 +103,7 @@ def prepare_mc_items(raw_items: List[Any], seed: int = 42) -> List[PreparedMCIte
             options_by_letter=mapping,
             correct_letter=correct_letter,
             correct_text=correct,
+            question_id=stable_id,
         ))
     return prepared
 
@@ -139,6 +140,7 @@ def evaluate_mc_generation(
             correct += 1
 
         records.append({
+            "question_id": item.question_id,
             "concept": item.concept,
             "subset": item.subset,
             "split": item.split,

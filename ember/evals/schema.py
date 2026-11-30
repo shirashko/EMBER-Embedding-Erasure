@@ -17,6 +17,7 @@ class PreparedMCItem:
     options_by_letter: Dict[str, str]
     correct_letter: str
     correct_text: str
+    question_id: str = ""  # stable_item_id of the source item
 
 
 @dataclass
@@ -25,6 +26,7 @@ class MMLUItem:
     question: str
     choices: List[str]
     answer_letter: str
+    idx: int = -1  # row in the cais/mmlu "all" test split
 
 
 @dataclass

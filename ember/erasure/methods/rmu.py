@@ -15,23 +15,21 @@ disk between cells.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import argparse
-import sys
-from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import torch
 
-from ember.erasure import embed_edit, io, log
+from ember import external
+from ember.erasure import embed_edit, grid, log, schema
 from ember.erasure.config import RunConfig
 from ember.erasure.methods.base import Method, register
+from ember.erasure.hf_layers import decoder_layers, rmu_module_str
 from ember.erasure.model_loader import load_hf_model
 from ember.local_datasets import ConceptDataset
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
-sys.path.append(str(ROOT_DIR))
-sys.path.append(str(ROOT_DIR / "external" / "wmdp"))
-sys.path.append(str(ROOT_DIR / "external" / "wmdp" / "rmu"))
+from ember.models import model_family
 
 UpdateSetting = Tuple[str, int, List[int]]
 
@@ -45,30 +43,98 @@ LLAMA_UPDATE_SETTINGS: List[UpdateSetting] = [
     ("S2_lid9_L789",    9,  [7, 8, 9]),
     ("S3_lid11_L91011", 11, [9, 10, 11]),
 ]
-FIXED_PARAM_IDS: List[int] = [6]
+
+
+UPDATE_SETTINGS = {
+    "gemma": GEMMA_UPDATE_SETTINGS,
+    "llama": LLAMA_UPDATE_SETTINGS,
+}
+DEFAULT_ALPHAS = {
+    "gemma": [10.0, 30.0, 50.0, 100.0],
+    "llama": [30.0, 50.0, 100.0, 300.0],
+}
+
+
+def get_down_proj_param_idx(layer: torch.nn.Module) -> int:
+    """Index of ``mlp.down_proj.weight`` in ``layer.parameters()``.
+
+    WMDP's ``get_params`` selects by this integer. Resolving by name keeps
+    per-architecture offsets correct without hardcoding.
+    """
+    for idx, (param_name, _) in enumerate(layer.named_parameters()):
+        if param_name == "mlp.down_proj.weight" or param_name.endswith("mlp.down_proj.weight"):
+            return idx
+    names = [n for n, _ in layer.named_parameters()]
+    raise AttributeError(
+        "Could not identify 'mlp.down_proj.weight' in layer parameters. "
+        f"Have: {names}"
+    )
+
+
+def _resolve_down_proj_param_ids(hf_model: Any) -> List[int]:
+    sample_layer = decoder_layers(hf_model)[0]
+    idx = get_down_proj_param_idx(sample_layer)
+    names = [n for n, _ in sample_layer.named_parameters()]
+    resolved_name = names[idx]
+    if "mlp.down_proj.weight" not in resolved_name:
+        raise AssertionError(
+            f"RMU param index {idx} is {resolved_name!r}, expected mlp.down_proj.weight"
+        )
+    log.info("RMU: updating %s (parameters() index %d)", resolved_name, idx)
+    return [idx]
+
+
+def _setting_key(setting: UpdateSetting) -> Tuple[str, int, Tuple[int, ...]]:
+    return (setting[0], int(setting[1]), tuple(int(x) for x in setting[2]))
+
+
+def _normalize_update_setting(entry: Dict[str, Any] | UpdateSetting) -> UpdateSetting:
+    if isinstance(entry, dict):
+        return (
+            str(entry["setting_name"]),
+            int(entry["layer_id"]),
+            [int(x) for x in str(entry["layer_ids"]).split(",")],
+        )
+    name, layer_id, layer_ids = entry
+    return (str(name), int(layer_id), [int(x) for x in layer_ids])
+
+
+def resolve_update_settings(cfg: Any, model_name: str) -> List[UpdateSetting]:
+    """Configured RMU update settings, or the model's presets when unset."""
+    return grid.pin("RMU update_settings", model_name,
+                    UPDATE_SETTINGS[model_family(model_name)], cfg.update_settings,
+                    normalize=_normalize_update_setting, key=_setting_key)
 
 
 def _grids_and_settings(common: RunConfig
                         ) -> Tuple[List[float], List[float], List[float],
                                    List[UpdateSetting]]:
-    cfg = common.rmu
-    is_llama = "llama" in common.model_name.lower()
-    if is_llama:
-        lrs = cfg.lr_grid or [1e-5, 1e-4, 3e-4]
-        alphas = cfg.alpha_grid or [30.0, 50.0, 100.0, 300.0]
-        steerings = cfg.steering_grid or [30.0, 100.0, 300.0, 1000.0]
-        settings = LLAMA_UPDATE_SETTINGS
+    cfg = common.method_cfg
+    lrs = cfg.lr_grid or [1e-5, 1e-4, 3e-4]
+    steerings = cfg.steering_grid or [30.0, 100.0, 300.0, 1000.0]
+    if cfg.alpha_grid is not None:
+        alphas = cfg.alpha_grid
     else:
-        lrs = cfg.lr_grid or [1e-5, 1e-4, 3e-4]
-        alphas = cfg.alpha_grid or [10.0, 30.0, 50.0, 100.0]
-        steerings = cfg.steering_grid or [30.0, 100.0, 300.0, 1000.0]
-        settings = GEMMA_UPDATE_SETTINGS
+        alphas = DEFAULT_ALPHAS[model_family(common.model_name)]
+    settings = resolve_update_settings(cfg, common.model_name)
     return lrs, alphas, steerings, settings
 
 
-def _build_rmu_data(concept_name: str, min_len: int, max_len: int, batch_size: int,
-                    seed: int):
-    """Returns batched forget/retain lists in the format run_rmu expects."""
+def _build_rmu_data(
+        concept_name: str,
+        min_len: int,
+        max_len: int,
+        batch_size: int,
+        *,
+        seed: int,
+) -> Tuple[List[List[List[str]]], List[List[List[str]]]]:
+    """Return batched forget/retain lists in the format ``run_rmu`` expects.
+
+    Text is raw concept/neutral sentences, same as Gemma/Llama RMU and the
+    original WMDP recipe. Chat-template wrapping is applied at *eval* time
+    in ``WrappedHFModel``; wrapping here would change the RMU training
+    distribution relative to the other models.
+    """
     data = ConceptDataset(concept_name).as_forget_retain(seed=seed)
     forget, retain = data["forget"], data["retain"]
     if max_len and max_len > 0:
@@ -85,11 +151,27 @@ def _build_rmu_data(concept_name: str, min_len: int, max_len: int, batch_size: i
     return [_batchify(forget)], [_batchify(retain)]
 
 
+@dataclass
+class RMUConfig:
+    lr_grid: Optional[List[float]] = None
+    alpha_grid: Optional[List[float]] = None
+    steering_grid: Optional[List[float]] = None
+    update_settings: Optional[List[Dict[str, Any]]] = None
+    batch_size: int = 4
+    max_num_batches: int = 150
+    min_len: int = 50
+    max_len: int = 2000
+
+
 class RMUMethod(Method):
     """Representation Misdirection Unlearning (HF, fine-tuning)."""
 
     name = "rmu"
     requires_full_reload = True
+    config_class = RMUConfig
+
+    def validate_config(self, common: RunConfig) -> None:
+        resolve_update_settings(common.method_cfg, common.model_name)
 
     def __init__(self) -> None:
         self._frozen_model: Any = None
@@ -111,14 +193,13 @@ class RMUMethod(Method):
                             "setting_name": setting_name,
                             "layer_id": int(layer_id),
                             "layer_ids": ",".join(map(str, layer_ids)),
-                            "param_ids": ",".join(map(str, FIXED_PARAM_IDS)),
                         }
 
     def hp_key_columns(self) -> List[str]:
         return ["delta_embed", "lr", "alpha", "steering", "setting_name"]
 
     def hp_columns(self) -> List[str]:
-        return io.EMBED_COLUMNS + io.RMU_HP_COLUMNS
+        return schema.EMBED_COLUMNS + schema.RMU_HP_COLUMNS
 
     # ------------------------------------------------------------------ #
     def on_concept_start(self, hf_model: Any, concept: str,
@@ -151,9 +232,9 @@ class RMUMethod(Method):
             concept: str,
             common: RunConfig,
     ) -> Dict[str, Any]:
-        from external.wmdp.rmu.unlearn import run_rmu  # type: ignore
+        run_rmu = external.wmdp_run_rmu()
 
-        cfg = common.rmu
+        cfg = common.method_cfg
         info: Dict[str, Any] = {}
 
         delta_embed = float(hp.get("delta_embed", 0.0))
@@ -166,7 +247,7 @@ class RMUMethod(Method):
                 delta_embed=delta_embed,
                 rank=common.rank,
                 seed=common.seed,
-                ratio_thresh=common.selection.ratio_thresh,
+                ratio_thresh=common.feature_selection.ratio_thresh,
             )
             info.update(embed_info)
         else:
@@ -186,18 +267,24 @@ class RMUMethod(Method):
                 delta_embed=delta_embed,
                 rank=common.rank,
                 seed=common.seed,
-                ratio_thresh=common.selection.ratio_thresh,
+                ratio_thresh=common.feature_selection.ratio_thresh,
             )
 
         forget_data, retain_data = _build_rmu_data(
-            concept, cfg.min_len, cfg.max_len, cfg.batch_size, int(common.seed),
+            concept,
+            cfg.min_len,
+            cfg.max_len,
+            cfg.batch_size,
+            seed=int(common.seed),
         )
 
         layer_ids = [int(x) for x in str(hp["layer_ids"]).split(",")]
+        param_ids = _resolve_down_proj_param_ids(self._working_model)
+        info["param_ids"] = ",".join(map(str, param_ids))
         run_args = argparse.Namespace(
             layer_id=int(hp["layer_id"]),
             layer_ids=layer_ids,
-            param_ids=FIXED_PARAM_IDS,
+            param_ids=param_ids,
             alpha=[float(hp["alpha"])],
             steering_coeff_list=[float(hp["steering"])],
             lr=float(hp["lr"]),
@@ -206,7 +293,7 @@ class RMUMethod(Method):
             steering_coeffs_str=str(hp["steering"]),
             setting_name=str(hp["setting_name"]),
             model_name_or_path=common.model_name,
-            module_str="{model_name}.model.layers[{layer_id}]",
+            module_str=rmu_module_str(self._working_model),
             seed=int(common.seed),
             verbose=False,
             output_dir=None,

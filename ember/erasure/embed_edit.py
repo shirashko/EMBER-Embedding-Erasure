@@ -20,6 +20,7 @@ import torch
 
 from ember.utils import _safe_tokens
 from ember.erasure import features, log
+from ember.models import get_spec
 
 
 # ========================================================================== #
@@ -53,7 +54,7 @@ def _embedding_scale(model: torch.nn.Module, model_name: str) -> float:
     math operates in the same scaled space as the factorization.
     Llama has no embedding scale, so returns 1.0.
     """
-    if "gemma" not in model_name.lower():
+    if not get_spec(model_name).scales_embeddings:
         return 1.0
     W = _embedding_weight(model)
     return float(np.sqrt(int(W.shape[1])))

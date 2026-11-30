@@ -80,6 +80,7 @@ def load_mmlu_items(indices: List[int]) -> List[MMLUItem]:
                 question=item["question"],
                 choices=item["choices"],
                 answer_letter=item["answer_letter"],
+                idx=int(item["idx"]),
             ))
     return out
 
@@ -125,6 +126,7 @@ def evaluate_mmlu_generation(
         if is_correct:
             correct += 1
         records.append({
+            "question_id": it.idx,
             "question": it.question,
             "choices": dict(zip(LETTER_CHOICES, it.choices)),
             "answer_letter": it.answer_letter,

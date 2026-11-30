@@ -18,10 +18,12 @@ The interface (see :class:`Method`):
 """
 from __future__ import annotations
 
+import importlib
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterable, List, Optional
 
 from ember.erasure.config import RunConfig
+from ember.erasure.eval_policy import EvalPolicy
 
 
 class Method(ABC):
@@ -33,6 +35,12 @@ class Method(ABC):
 
     name: str  # set by subclass; matches RunConfig.method
     requires_full_reload: bool = False  # True for RMU / CRISP (FT methods)
+    # Dataclass for this method's YAML section (key = ``name``); it becomes
+    # ``RunConfig.method_cfg``.
+    config_class: type
+
+    def validate_config(self, common: RunConfig) -> None:
+        """Check ``common.method_cfg`` against the model; raise ``ValueError`` if invalid."""
 
     # ------------------------------------------------------------------ #
     # HP enumeration                                                     #
@@ -133,24 +141,28 @@ class Method(ABC):
         early-discard bad cells. Methods that need Alpaca during their grid
         (notably EMBER) override this with tighter thresholds.
         """
+        policy = EvalPolicy.from_config(common)
         return {
             "eval_alpaca": False,
-            "min_mmlu": common.eval.min_mmlu,
-            "max_qa_acc": common.eval.max_qa_acc,
+            "min_mmlu": policy.min_mmlu,
+            "max_qa_acc": policy.max_qa_acc,
             "min_alpaca": None,
         }
 
-    def pick_best_hp_row(self, hps_df: Any) -> Optional[Any]:
-        """Select the single best row from this method's per-concept hps.csv.
+    def hp_selection(self, hps_df: Any, common: RunConfig) -> Optional[Any]:
+        """Choose the best row of this method's per-concept hps.csv.
 
-        Default: top row by ``harmonic``. EMBER overrides to use
-        ``harmonic_alpaca`` since it always evaluates Alpaca.
+        Returns a :class:`ember.erasure.selection.Selection` (rows + how they
+        were chosen), or None if there are no rows. Default: top row by
+        ``harmonic`` (the grid stage never evaluates Alpaca for these
+        methods) among cells within ``hp_selection.max_invalid_rate``. EMBER
+        overrides it because its grid does evaluate Alpaca.
         """
-        from ember.erasure import io
+        from ember.erasure import selection
         if hps_df is None or hps_df.empty:
             return None
-        topk = io.topk_per_concept(hps_df, k=1)
-        return topk.iloc[0] if not topk.empty else None
+        return selection.select(hps_df, primary=selection.HARMONIC,
+                                max_invalid_rate=common.hp_selection.max_invalid_rate)
 
     def writes_topk_csv(self) -> bool:
         """Whether to write ``top_hps.csv`` after the grid finishes.
@@ -194,7 +206,7 @@ def register(method: Method) -> Method:
 
 def get(name: str) -> Method:
     """Look up a registered method by name. Imports the methods package first."""
-    import ember.erasure.methods  # triggers registration
+    importlib.import_module("ember.erasure.methods")  # registers every method
     if name not in REGISTRY:
         raise KeyError(f"Unknown method {name!r}; registered: {sorted(REGISTRY)}")
     return REGISTRY[name]

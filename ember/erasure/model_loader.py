@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Optional, Tuple
+from typing import Any, Tuple
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from ember.erasure import log
+from ember.models import get_spec
 
 
 def _resolve_device_map() -> str:
@@ -49,6 +50,7 @@ def load_hf_model(
     tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir_arg)
     tokenizer.pad_token = tokenizer.eos_token
 
+    spec = get_spec(model_name)
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
         device_map=_resolve_device_map(),
@@ -56,7 +58,7 @@ def load_hf_model(
         cache_dir=cache_dir_arg,
     )
 
-    if "gemma-2" in model_name.lower():
+    if spec.unties_lm_head:
         with torch.no_grad():
             model.lm_head.weight = torch.nn.Parameter(
                 model.lm_head.weight.detach().clone()

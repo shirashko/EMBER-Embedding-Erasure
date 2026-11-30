@@ -12,14 +12,23 @@ the per-token activation matrix G (shape |V'| × K).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 import pandas as pd
 
-from ember.erasure import embed_edit, features, io, log
-from ember.erasure.config import RunConfig
+from ember.erasure import embed_edit, features, io, log, schema, selection
+from ember.erasure.config import EMBER_DELTAS, RunConfig
+from ember.erasure.eval_policy import EvalPolicy
 from ember.erasure.methods.base import Method, register
+
+
+@dataclass
+class EMBERConfig:
+    """Grid config for the EMBER factored embedding erasure method."""
+    deltas: List[float] = field(default_factory=lambda: list(EMBER_DELTAS))
 
 
 class EMBERMethod(Method):
@@ -27,6 +36,7 @@ class EMBERMethod(Method):
 
     name = "ember"
     requires_full_reload = False
+    config_class = EMBERConfig
 
     def __init__(self) -> None:
         self._no_features: bool = False
@@ -61,14 +71,14 @@ class EMBERMethod(Method):
     def enumerate_hps(self, common: RunConfig) -> Iterable[Dict[str, Any]]:
         if self._no_features:
             return
-        for d in common.ember.deltas:
+        for d in common.method_cfg.deltas:
             yield {"delta_embed": float(d)}
 
     def hp_key_columns(self) -> List[str]:
         return ["delta_embed"]
 
     def hp_columns(self) -> List[str]:
-        return io.EMBED_COLUMNS
+        return schema.EMBED_COLUMNS
 
     # ------------------------------------------------------------------ #
     # Apply / snapshot                                                    #
@@ -89,7 +99,7 @@ class EMBERMethod(Method):
             delta_embed=float(hp["delta_embed"]),
             rank=common.rank,
             seed=common.seed,
-            ratio_thresh=common.selection.ratio_thresh,
+            ratio_thresh=common.feature_selection.ratio_thresh,
         )
 
     def snapshot(self, hf_model: Any) -> Any:
@@ -111,21 +121,29 @@ class EMBERMethod(Method):
 
     def grid_eval_kwargs(self, common: RunConfig) -> Dict[str, Any]:
         return {
-            "eval_alpaca": True,
+            "eval_alpaca": EvalPolicy.from_config(common).ember_grid_alpaca,
             "min_mmlu": 0.90,
             "max_qa_acc": None,
             "min_alpaca": 0.9,
         }
 
-    def pick_best_hp_row(self, hps_df: Any) -> Optional[Any]:
+    @staticmethod
+    def _grid_rank_column(common: RunConfig) -> str:
+        return selection.rank_column(EvalPolicy.from_config(common).ember_grid_alpaca)
+
+    def hp_selection(self, hps_df: Any, common: RunConfig) -> Optional[Any]:
+        # Best-delta rule: invalid-answer limit, then rank; delta 0 if no
+        # delta is eligible or none helped (selection.select_embed_delta).
         if hps_df is None or hps_df.empty:
             return None
-        return io.pick_best_embed_delta(hps_df)
+        return selection.select_embed_delta(
+            hps_df, primary=self._grid_rank_column(common),
+            max_invalid_rate=common.hp_selection.max_invalid_rate)
 
     def after_concept_grid(self, concept: str, hp_csv_path: Path,
                            grid_out_dir: Path, common: RunConfig) -> None:
         """Append this concept's best-delta row to the shared ``best_embed.csv``."""
-        cols = io.full_columns_for(self.name, common.train_eval, is_test=False)
+        cols = schema.RunColumns.for_run(self, common, EvalPolicy.from_config(common)).grid
         if self._no_features:
             zero_row = {
                 "concept": concept,
@@ -146,8 +164,14 @@ class EMBERMethod(Method):
         df = io.read_csv_safe(hp_csv_path)
         if df.empty:
             return
-        best = io.pick_best_embed_delta(df)
-        io.append_csv_row(grid_out_dir / "best_embed.csv", best.to_dict(), columns=cols)
+        sel = self.hp_selection(df, common)
+        if sel.n_excluded:
+            log.info("ember: %d/%d deltas excluded (qa_invalid or mmlu_invalid > %.2f)",
+                     sel.n_excluded, sel.n_candidates, sel.max_invalid_rate)
+        if sel.none_passed:
+            log.warning("ember: no delta within the invalid-answer limit %.2f; "
+                        "delta_embed=0 (embedding step skipped)", sel.max_invalid_rate)
+        io.append_csv_row(grid_out_dir / "best_embed.csv", sel.best.to_dict(), columns=cols)
 
 
 register(EMBERMethod())
