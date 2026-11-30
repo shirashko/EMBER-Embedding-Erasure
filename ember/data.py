@@ -18,7 +18,7 @@ from typing import Iterable, Optional
 from ember.utils import _safe_model_name, _safe_concept
 from ember.erasure import log
 
-# Enable use different repos other than Clara's public Gemma/Llama features.
+# The default is the published Gemma/Llama features dataset.
 # Override with EMBER_FEATURES_REPO to pull another dataset (e.g. shirasko/qwen-snmf-features).
 DATASET_REPO = os.environ.get("EMBER_FEATURES_REPO", "ClSu/ember-features")
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "mf_outputs"

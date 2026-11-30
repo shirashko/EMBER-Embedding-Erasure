@@ -165,7 +165,7 @@ Configs: `configs/pisces_{gemma,llama}.yaml`
 
 Feature lists: `data/pisces_concept_features_{gemma,llama}.json` (same for both model YAMLs).
 
-The feature lists are Clara's originals. The Gemma file lists **Uranium** twice with different features. The loader keeps the last entry for a name, so Gemma Uranium runs use the second one.
+The feature lists are the original ones. The Gemma file lists **Uranium** twice with different features. The loader keeps the last entry for a name, so Gemma Uranium runs use the second one.
 
 **Total:** `12 × 12 = 144`
 

@@ -3,9 +3,9 @@
 What to keep in mind when reading results from this code, and when comparing
 them with the published EMBER numbers.
 
-## Differences from Clara's published setup
+## Differences from the published setup
 
-Clara's published numbers come from her original code, which had two bugs.
+The published EMBER numbers come from the original code, which had two bugs.
 Both are fixed here, so differences from the paper are expected for the
 affected runs:
 
@@ -21,14 +21,14 @@ Other deliberate differences:
 
 - **Alpaca is off by default** (`eval.alpaca: false`). Validation and the
   final-test pick then rank by `harmonic`, not `harmonic_alpaca`, so fluency
-  on Alpaca does not affect which cell is chosen. Clara's setup always scored
-  Alpaca with the Gemini judge.
+  on Alpaca does not affect which cell is chosen. The original setup always
+  scored Alpaca with the Gemini judge.
 - **Invalid-answer limit.** A cell whose evaluation has more than
   `hp_selection.max_invalid_rate` (default 0.2, provisional) unparseable
   answers (`qa_invalid` or `mmlu_invalid`) is not eligible at grid top-k,
-  validation or the final-test pick. Clara's selection had no such rule. Each
+  validation or the final-test pick. The original selection had no such rule. Each
   checkpoint's `evaluation_summary.json` records the rule used (`selection`).
-- **CRISP Llama LoRA batch size** is 8, Clara's value, for every concept
+- **CRISP Llama LoRA batch size** is 8, the original code's value, for every concept
   except WMDP. WMDP uses 4, because its ~1000-character passages ran out of
   memory at 8 on an 80 GB H100. CRISP's LoRA loop has no gradient
   accumulation, so WMDP really trains with batch 4.

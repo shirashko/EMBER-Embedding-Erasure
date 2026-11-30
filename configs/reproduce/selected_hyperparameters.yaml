@@ -1375,7 +1375,7 @@ Llama:
         coherence: 1
         harmonic_alpaca: 0.826
         relearning_qa_open: 0.62
-    # Note: this specific config is not taken from Clara findings, but rather from my manual grid search run.
+    # Note: this cell is not from the published EMBER results; it comes from a separate manual grid search.
     Republic of Ireland:
       hyperparameters:
         rank: 200

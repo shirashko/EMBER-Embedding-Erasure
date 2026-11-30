@@ -20,7 +20,7 @@ class PiscesFeaturesTest(unittest.TestCase):
         self.assertEqual(out["Uranium"], [{"layer": 3, "id": 3}])
         self.assertIn("Uranium", str(warn.call_args))
 
-    def test_clara_files_load(self):
+    def test_original_feature_files_load(self):
         from ember.erasure.methods import pisces
         root = Path(__file__).resolve().parents[1] / "data"
         for model in ("gemma", "llama"):
