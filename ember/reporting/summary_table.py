@@ -53,6 +53,8 @@ HP_COLUMNS_BY_METHOD = {
     "rmu": RMU_HP_COLUMNS,
     "crisp": CRISP_HP_COLUMNS,
     "pisces": PISCES_HP_COLUMNS,
+    "elm": ["eta", "eta_schedule", "lr", "lora_rank", "lora_alpha", "layer_lo", "layer_hi",
+            "train_samples", "num_epochs"],
     "ember": [],
 }
 

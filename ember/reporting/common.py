@@ -24,6 +24,7 @@ TRAIN_EVAL_BY_METHOD = {
     "rmu": "mc",
     "snmf": "mc",
     "ember": "mc",
+    "elm": "mc",
 }
 
 

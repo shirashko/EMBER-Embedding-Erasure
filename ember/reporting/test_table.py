@@ -27,6 +27,7 @@ TEST_SPLIT_BY_METHOD = {
     "snmf": "mc",
     "rmu": "mc",
     "pisces": "open",
+    "elm": "mc",
 }
 
 CONCEPT_ORDER = (

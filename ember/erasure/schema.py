@@ -45,6 +45,11 @@ CRISP_HP_COLUMNS: List[str] = [
 PISCES_HP_COLUMNS: List[str] = [
     "k_pisces", "value_pisces", "ratio_thresh",
 ]
+ELM_HP_COLUMNS: List[str] = [
+    "eta", "eta_schedule", "lr", "lora_rank", "lora_alpha", "dtype",
+    "layer_lo", "layer_hi", "train_samples", "num_epochs",
+    "loss_erase", "loss_retain", "loss_consistence",
+]
 
 TRAIN_OPEN_METRICS: List[str] = [
     "mmlu_acc", "mmlu_frac", "mmlu_invalid",
@@ -98,6 +103,7 @@ def hp_columns_for(method: str) -> List[str]:
         "rmu":   RMU_HP_COLUMNS,
         "crisp": CRISP_HP_COLUMNS,
         "pisces": PISCES_HP_COLUMNS,
+        "elm":   ELM_HP_COLUMNS,
         "ember": [],
     }[method.lower()]
 
@@ -108,6 +114,8 @@ def hp_columns_for(method: str) -> List[str]:
 
 _INT_COL_PREFIXES = ("layer_", "k_features", "n_tokens_edited")
 _INT_COL_SUFFIXES = ("_lo", "_hi", "_step", "_id")
+# Key columns holding strings; every other non-int key column is a float.
+STR_KEY_COLUMNS = ("setting_name", "eta_schedule", "dtype")
 
 
 def cast_key_cell(col: str, value: Any) -> Any:
@@ -116,7 +124,7 @@ def cast_key_cell(col: str, value: Any) -> Any:
         return int(value)
     if any(col.endswith(s) for s in _INT_COL_SUFFIXES):
         return int(value)
-    if col == "setting_name":
+    if col in STR_KEY_COLUMNS:
         return str(value)
     return float(value)
 
@@ -175,7 +183,7 @@ class RunColumns:
 
 __all__ = [
     "ID_COLUMNS", "EMBED_COLUMNS", "SNMF_HP_COLUMNS", "RMU_HP_COLUMNS", "CRISP_HP_COLUMNS",
-    "PISCES_HP_COLUMNS", "TRAIN_OPEN_METRICS", "TRAIN_MC_METRICS", "ALPACA_METRICS",
+    "PISCES_HP_COLUMNS", "ELM_HP_COLUMNS", "STR_KEY_COLUMNS", "TRAIN_OPEN_METRICS", "TRAIN_MC_METRICS", "ALPACA_METRICS",
     "RELEARN_METRIC", "TEST_OPEN_METRICS", "TEST_MC_METRICS",
     "metric_keys_for_mode", "normalize_metrics_for_mode", "hp_columns_for",
     "cast_key_cell", "hp_key", "RunColumns",
