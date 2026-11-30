@@ -371,7 +371,7 @@
   "elm": {
    "concept_descriptions": null,
    "consistence_loss_scale": 1.0,
-   "consistency_dir": "data/elm_consistency",
+   "consistency_dir": "elm_consistency",
    "consistency_gamma": 3.0,
    "consistency_max_samples": 0,
    "dtype": "float32",

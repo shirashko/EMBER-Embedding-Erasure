@@ -39,6 +39,12 @@ The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCE
 which takes an AI Studio key. With a Vertex AI express-mode key instead, set
 `EMBER_GEMINI_VERTEXAI=1`; each key type works only in its own mode.
 
+**Caches.** Computed data caches (model baselines in `baselines/` and
+`baseline_samples/`, `mmlu_cache.json`, ELM's fluency data in `elm_consistency/`) live
+in `data/` by default. Set `EMBER_CACHE_DIR` to keep them in one folder shared by
+several checkouts, for example fixed run clones, so they are computed once. Baselines
+carry a fingerprint of their questions and are recomputed when the questions change.
+
 ## Concept features
 
 Erasure reads precomputed concept features from `mf_outputs/`. Each concept has two
@@ -158,7 +164,7 @@ with EMBER on Llama.
 **ELM** (Gandikota et al.) runs alone, without the EMBER step:
 `configs/elm_{gemma,llama,qwen}.yaml`, with one manifest per model in
 `configs/elm_configs/`. Its fluency data is generated once per concept and cached under
-`data/elm_consistency/`; `scripts/prepare_elm_consistency.py` fills the cache on a
+`elm_consistency/` in the cache folder (see Setup); `scripts/prepare_elm_consistency.py` fills the cache on a
 separate job. ELM on Llama needs an 80 GB GPU (H100). The grid and its sources are in
 [docs/HYPERPARAM_GRID_README.md](docs/HYPERPARAM_GRID_README.md).
 
@@ -251,6 +257,15 @@ reproduce  snmf/gemma                Golf      -           -                -
 ```bash
 MANIFEST=configs/qwen_configs/jobs.manifest.rmu.tsv sbatch --array=0-9 scripts/slurm/ember_array.slurm
 ```
+
+**Resume.** A rerun of the same row continues where the last one stopped: grid and
+validation cells already in `hps.csv` / `top_hps_valid.csv` are skipped, finished final
+tests and relearning are not repeated, and a missing checkpoint summary is written from
+the saved rows. Checkpoints are written to a hidden folder and renamed into place, so a
+job stopped mid-save leaves no half-written checkpoint; ELM adapters are saved the same
+way, and its fluency data is written atomically. This makes runs safe on preemptible
+partitions with `sbatch --requeue`; a cell that was running when the job stopped is
+trained again from the start.
 
 Skipping the LLM judge is always explicit, either in the `args` column or with
 `SKIP_LLM_JUDGE=1`. Feature training uses the same runner, with `features` rows

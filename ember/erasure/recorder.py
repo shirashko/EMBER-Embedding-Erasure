@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,8 @@ from ember.erasure import io, log, schema
 from ember.erasure.config import RunConfig
 from ember.erasure.eval_policy import EvalPolicy
 from ember.erasure.paths import GENERATION_FILES, RunPaths
+
+CHECKPOINT_META = "unlearned_checkpoints.json"   # written last; marks a complete checkpoint
 
 TEST_MODES = ("test_mc", "test_open")
 RELEARN_COLUMN = {"test_mc": "relearning_qa_mc", "test_open": "relearning_qa_open"}
@@ -204,19 +207,29 @@ class RunRecorder:
 
     def save_checkpoint(self, concept: str, model: Any, tokenizer: Any, *,
                         hyperparameters: Optional[Dict[str, Any]] = None) -> Optional[Path]:
-        """Save the unlearned model, tokenizer and ``unlearned_checkpoints.json``."""
+        """Save the unlearned model, tokenizer and ``unlearned_checkpoints.json``.
+
+        Written into a hidden sibling folder, verified, and renamed into place, so the
+        checkpoint folder exists only when complete; a run stopped mid-save (e.g. a
+        preempted job) leaves only the hidden folder, which the next save removes.
+        """
         if not self.cfg.checkpoint.enabled:
             return None
         out_dir = self.paths.checkpoint(concept)
-        if out_dir.is_dir() and any(out_dir.iterdir()) and not self.cfg.overwrite:
+        if (out_dir / CHECKPOINT_META).is_file() and not self.cfg.overwrite:
             log.info("checkpoint already exists at %s; skip save", out_dir)
             return out_dir
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        for stale in out_dir.parent.glob(f".{out_dir.name}.saving-*"):
+            log.info("removing an interrupted checkpoint save: %s", stale)
+            shutil.rmtree(stale, ignore_errors=True)
+        tmp = out_dir.parent / f".{out_dir.name}.saving-{os.getpid()}"
+        tmp.mkdir()
         log.info("saving unlearned checkpoint -> %s", out_dir)
         from ember.erasure.save_check import save_verified  # imports torch
-        save_verified(model, out_dir)   # re-reads the files and compares them with the model
-        tokenizer.save_pretrained(out_dir)
-        write_json(out_dir / "unlearned_checkpoints.json", {
+        save_verified(model, tmp)   # re-reads the files and compares them with the model
+        tokenizer.save_pretrained(tmp)
+        write_json(tmp / CHECKPOINT_META, {
             "method": self.cfg.method,
             "model_name": self.cfg.model_name,
             "concept": concept,
@@ -225,6 +238,9 @@ class RunRecorder:
             "train_eval": self.cfg.train_eval,
             "hyperparameters": hyperparameters or {},
         })
+        if out_dir.exists():    # --overwrite, or an incomplete folder from an older save
+            shutil.rmtree(out_dir)
+        os.replace(tmp, out_dir)
         return out_dir
 
     def write_summary(

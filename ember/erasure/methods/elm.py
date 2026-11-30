@@ -17,7 +17,8 @@ Two stages
 1. **Fluency ("consistency") data**: one guided continuation per forget text,
    sampled from the frozen model. It depends only on (model, concept, seed,
    elm.dtype), so it is generated once and cached as JSON under
-   ``elm.consistency_dir`` (default ``data/elm_consistency/``), then reused by
+   ``elm.consistency_dir`` (default ``elm_consistency/`` under the cache folder:
+   ``EMBER_CACHE_DIR``, or ``data/``), then reused by
    every grid cell, validation and the final test.
    ``scripts/prepare_elm_consistency.py`` fills the cache on its own job.
 2. **Unlearning**, per grid cell: load a fresh working model in ``elm.dtype``
@@ -61,6 +62,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import torch
 
 from ember import external
+from ember.env import cache_dir
 from ember.erasure import log, schema
 from ember.erasure.config import RunConfig
 from ember.erasure.hf_layers import n_decoder_layers
@@ -72,7 +74,6 @@ from ember.local_datasets import ConceptDataset
 from ember.models import model_family
 from ember.utils import _safe_concept, _safe_model_name
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
 
 LayerBand = Tuple[int, int]
 # The ELM paper's band (layers 4-7 of 32), rescaled to each family's depth.
@@ -135,7 +136,7 @@ class ElmConfig:
     max_len: int = 700
     consistency_gamma: float = 3.0
     consistency_max_samples: int = 0     # 0 = one continuation per forget text
-    consistency_dir: str = "data/elm_consistency"
+    consistency_dir: str = "elm_consistency"   # relative to the cache folder (EMBER_CACHE_DIR or data/)
     generate_consistency_if_missing: bool = True
     concept_descriptions: Optional[Dict[str, str]] = None
     # Working model, frozen teacher, LoRA merge and fluency sampling.
@@ -251,7 +252,7 @@ _THINK_TOKENS = ("<think>", "</think>")
 def consistency_path(common: RunConfig, concept: str) -> Path:
     root = Path(common.method_cfg.consistency_dir)
     if not root.is_absolute():
-        root = ROOT_DIR / root
+        root = cache_dir() / root          # EMBER_CACHE_DIR, default <repo>/data
     return (root / _safe_model_name(common.model_name)
             / f"{_safe_concept(concept)}_seed{int(common.seed)}.json")
 
@@ -642,6 +643,10 @@ class ELMMethod(Method):
         if common.method_cfg.keep_adapters:
             return
         root = adapters_root(common, concept)
+        if self._last_adapter is None or self._last_adapter.parent != root:
+            # This run did not apply this concept's selected cell (summary-only resume).
+            log.info("ELM: no selected adapter for %r in this run; leaving its adapters", concept)
+            return
         for path in sorted(root.glob("*")) if root.is_dir() else []:
             if path.is_dir() and path != self._last_adapter:
                 shutil.rmtree(path, ignore_errors=True)

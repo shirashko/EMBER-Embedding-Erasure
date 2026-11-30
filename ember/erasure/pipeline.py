@@ -30,7 +30,7 @@ from ember.erasure import relearning as relearn_mod
 from ember.erasure.config import RunConfig
 from ember.erasure.eval_policy import EvalPolicy
 from ember.erasure.paths import RunPaths
-from ember.erasure.recorder import RunRecorder
+from ember.erasure.recorder import CHECKPOINT_META, RunRecorder
 from ember.erasure.methods import base as methods_base
 from ember.timing import Timer
 
@@ -477,7 +477,11 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig, policy: EvalPol
                      if not cfg.overwrite else "fresh")
             log.info("concept state = %s", state)
 
-            if state == "done":
+            summary_missing = (cfg.checkpoint.enabled
+                               and (paths.checkpoint(concept) / CHECKPOINT_META).is_file()
+                               and not (paths.checkpoint(concept) / "evaluation"
+                                        / "evaluation_summary.json").is_file())
+            if state == "done" and not summary_missing:
                 log.info("final test already complete; skip")
                 continue
 
@@ -488,15 +492,24 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig, policy: EvalPol
             if best_hp is None:
                 log.warning("no train rows for concept; cannot run final test")
                 continue
-
-            if not method.requires_full_reload:
-                method.restore(hf_model, snap)
-            method.on_concept_start(hf_model, concept, cfg)
-
             apply_hp = {c: best_hp[c] for c in recorder.columns.hp if c in best_hp}
             if (recorder.columns.embed and method.name != "ember"
                     and "delta_embed" not in apply_hp):
                 apply_hp["delta_embed"] = float(best_embed_map.get(concept, 0.0))
+
+            if state == "done":
+                # Stopped after relearning but before the summary (e.g. preempted):
+                # write it from the saved rows; the model is not needed.
+                log.info("final test and relearning complete, summary missing; writing it")
+                recorder.write_summary(concept, paths.checkpoint(concept), selected_row=best_hp,
+                                       selected_hyperparameters=apply_hp,
+                                       selection=selection_record)
+                method.after_final_test(concept, cfg)
+                continue
+
+            if not method.requires_full_reload:
+                method.restore(hf_model, snap)
+            method.on_concept_start(hf_model, concept, cfg)
             with Timer() as _ta:
                 info = method.apply(hf_model, tokenizer, apply_hp, concept, cfg)
             eval_model = method.get_model_to_eval() or hf_model

@@ -175,7 +175,7 @@ released code (`external/ELM`, with the bug fixes listed in
   `generations_relearning_qa_mc.jsonl`; see the README), so this can be checked
   without re-running.
 - **Cached baselines follow the data.** Each model's baselines are cached under
-  `data/baselines/` with a fingerprint of the questions they covered; when a data
+  `baselines/` in the cache folder (`EMBER_CACHE_DIR`, default `data/`) with a fingerprint of the questions they covered; when a data
   file changes, the affected baselines are recomputed on the next run instead of
   silently reusing old numbers.
 - **Grid early stop.** In a method's grid, a cell below `eval.min_mmlu` (MMLU

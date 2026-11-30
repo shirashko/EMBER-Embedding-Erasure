@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from ember.env import cache_dir
 from ember.local_datasets import (
     load_alpaca_indices,
     load_mc_qa_items,
@@ -44,10 +45,15 @@ from ember.display import short_path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT_DIR / "data"
-DEFAULT_BASELINE_DIR = DATA_DIR / "baselines"
-SAMPLES_DIR = DATA_DIR / "baseline_samples"
-DEFAULT_BASELINE_DIR.mkdir(parents=True, exist_ok=True)
-SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def default_baseline_dir() -> Path:
+    """``<cache dir>/baselines`` (``EMBER_CACHE_DIR``, default ``data/``)."""
+    return cache_dir() / "baselines"
+
+
+def samples_dir() -> Path:
+    return cache_dir() / "baseline_samples"
 
 VALID_MODES = ("train_open", "train_mc", "test_open", "test_mc")
 
@@ -65,7 +71,8 @@ def _save_sample(set_name: str, model_safe: str,
     k = max(1, int(round(fraction * n)))
     rng = random.Random(12345)
     sampled = [records[i] for i in rng.sample(range(n), k)]
-    out_path = SAMPLES_DIR / f"samples_{set_name}_{model_safe}.json"
+    samples_dir().mkdir(parents=True, exist_ok=True)
+    out_path = samples_dir() / f"samples_{set_name}_{model_safe}.json"
     out_path.write_text(json.dumps(sampled, ensure_ascii=False, indent=2),
                         encoding="utf-8")
     print(f"[baseline] saved {k} sampled examples to {short_path(out_path)}")
@@ -142,7 +149,7 @@ def compute_or_read_baseline(
     model_name = tm.tokenizer_name()
     model_safe = _model_safe_name(model_name)
 
-    baseline_root = Path(out_dir) if out_dir is not None else DEFAULT_BASELINE_DIR
+    baseline_root = Path(out_dir) if out_dir is not None else default_baseline_dir()
     model_dir = baseline_root / model_safe
     model_dir.mkdir(parents=True, exist_ok=True)
 
@@ -375,7 +382,7 @@ def get_baselines_for_mode(
     mode_suffix = "open" if is_open else "mc"
 
     out_dir_str = str(baseline_out_dir) if baseline_out_dir is not None \
-        else str(DEFAULT_BASELINE_DIR)
+        else str(default_baseline_dir())
 
     tm = ensure_wrapped_model(model, tokenizer)
 
@@ -431,7 +438,7 @@ def get_concept_baseline(
 
 
 __all__ = [
-    "DEFAULT_BASELINE_DIR", "SAMPLES_DIR",
+    "default_baseline_dir", "samples_dir",
     "VALID_MODES",
     "compute_or_read_baseline",
     "get_baselines_for_mode",

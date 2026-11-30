@@ -25,6 +25,17 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = PACKAGE_ROOT / ".env"
 
 
+def cache_dir() -> Path:
+    """Where computed data caches live: ``$EMBER_CACHE_DIR`` if set, else ``<repo>/data``.
+
+    Baselines (``baselines/``, ``baseline_samples/``), the MMLU question cache
+    (``mmlu_cache.json``) and ELM's fluency data (``elm_consistency/``) go here, so
+    several checkouts (e.g. fixed run clones) can share one cache.
+    """
+    value = os.environ.get("EMBER_CACHE_DIR", "").strip()
+    return Path(value).expanduser() if value else PACKAGE_ROOT / "data"
+
+
 def load_env() -> bool:
     """Load ``<repo>/.env``; variables already set in the environment win.
 
@@ -69,4 +80,5 @@ def check_package_location(cwd: Optional[Path] = None) -> bool:
     return False
 
 
-__all__ = ["ENV_PATH", "PACKAGE_ROOT", "check_package_location", "launch_repo", "load_env"]
+__all__ = ["ENV_PATH", "PACKAGE_ROOT", "cache_dir", "check_package_location", "launch_repo",
+           "load_env"]

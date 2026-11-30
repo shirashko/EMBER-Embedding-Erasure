@@ -231,6 +231,17 @@ class PipelineFlowTest(unittest.TestCase):
         self.run_pipeline()
         self.assertEqual(len(self.eval_calls), first, "a finished run evaluated again")
 
+    def test_resume_writes_a_missing_summary_without_evaluating(self):
+        paths = self.run_pipeline()
+        summary = paths.checkpoint("Golf") / "evaluation" / "evaluation_summary.json"
+        expected = json.loads(summary.read_text())
+        summary.unlink()                     # stopped after relearning, before the summary
+        first = len(self.eval_calls)
+        self.run_pipeline()
+        self.assertEqual(len(self.eval_calls), first)
+        self.assertEqual(json.loads(summary.read_text())["selected_hyperparameters"],
+                         expected["selected_hyperparameters"])
+
     def test_concept_without_open_questions_skips_the_open_pass(self):
         with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "x"}), \
              mock.patch("ember.local_datasets.open_qa_concepts", return_value=frozenset()):

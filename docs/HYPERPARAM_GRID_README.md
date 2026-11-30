@@ -202,7 +202,8 @@ fork's fixes and the places where the released code differs from the paper are l
 
 1. **Fluency data**: one guided continuation per forget sentence, sampled from the frozen
    model. It does not depend on any grid value, so it is generated once per (model,
-   concept, seed) and cached at `data/elm_consistency/<model>/<concept>_seed<S>.json`. Every
+   concept, seed) and cached at `<cache>/elm_consistency/<model>/<concept>_seed<S>.json`
+   (`<cache>` = `EMBER_CACHE_DIR`, default `data/`). Every
    cell, validation and the final test reuse it. Generate it on its own job with
    `scripts/prepare_elm_consistency.py --config configs/elm_<model>.yaml --concepts ...`, or
    let the first cell generate it (`elm.generate_consistency_if_missing: true`). Concurrent

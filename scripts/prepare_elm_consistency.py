@@ -4,7 +4,7 @@
 ELM's fluency term trains on one guided continuation per forget text, sampled
 from the frozen model. It does not depend on any grid hyperparameter, so it is
 generated once per (model, concept, seed, elm.dtype) and cached under
-elm.consistency_dir (default data/elm_consistency/). This script fills that
+elm.consistency_dir (default elm_consistency/ under EMBER_CACHE_DIR, or data/). This script fills that
 cache so the unlearning job only loads it. The pipeline generates the same file
 itself if it is missing, so running this script is an optimisation.
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ember.env import cache_dir
 from ember.evals import baselines as _baselines_mod
 from ember.evals import orchestrator as _orchestrator_mod
 
-from ember.erasure import io as ember_io
 from ember.erasure import schema
 
 VALID_MODES = ("train_open", "train_mc", "test_open", "test_mc")
@@ -28,7 +28,7 @@ def get_baselines(
     _check_mode(mode)
     # Root dir; get_baselines_for_mode appends the safe model name.
     if baseline_out_dir is None:
-        baseline_out_dir = ember_io.DATA_DIR / "baselines"
+        baseline_out_dir = cache_dir() / "baselines"
     return _baselines_mod.get_baselines_for_mode(
         model, mode,
         tokenizer=tokenizer,

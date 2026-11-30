@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import pandas as pd
 
 from ember.erasure import schema, selection
+from ember.env import cache_dir
 from ember.utils import _safe_model_name
 from ember.display import short_path
 
@@ -60,7 +61,7 @@ def output_base(output_root: str) -> Path:
 
 
 def baseline_dir(model_name: str) -> Path:
-    return DATA_DIR / "baselines" / _safe_model_name(model_name)
+    return cache_dir() / "baselines" / _safe_model_name(model_name)
 
 
 # ========================================================================== #

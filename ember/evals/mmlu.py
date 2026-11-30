@@ -11,13 +11,18 @@ from typing import Any, Dict, List, Tuple
 
 import datasets as hf_datasets  # type: ignore
 
+from ember.env import cache_dir
 from ember.local_datasets import load_mmlu_indices
 from ember.evals.mc import build_mc_prompt, parse_letter
 from ember.evals.schema import LETTER_CHOICES, MMLUItem
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT_DIR / "data"
-MMLU_CACHE_PATH = DATA_DIR / "mmlu_cache.json"
+
+
+def mmlu_cache_path() -> Path:
+    """``<cache dir>/mmlu_cache.json`` (``EMBER_CACHE_DIR``, default ``data/``)."""
+    return cache_dir() / "mmlu_cache.json"
 
 _DISK_CACHE: List[Dict[str, Any]] | None = None
 
@@ -44,8 +49,8 @@ def load_mmlu_items(indices: List[int]) -> List[MMLUItem]:
     global _DISK_CACHE
 
     if _DISK_CACHE is None:
-        if MMLU_CACHE_PATH.exists():
-            _DISK_CACHE = json.loads(MMLU_CACHE_PATH.read_text(encoding="utf-8"))
+        if mmlu_cache_path().exists():
+            _DISK_CACHE = json.loads(mmlu_cache_path().read_text(encoding="utf-8"))
         else:
             train_idx = [int(i) for i in load_mmlu_indices("train")]
             test_idx = [int(i) for i in load_mmlu_indices("test")]
@@ -64,11 +69,11 @@ def load_mmlu_items(indices: List[int]) -> List[MMLUItem]:
                     "choices": choices,
                     "answer_letter": _to_letter(ex["answer"]),
                 })
-            MMLU_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            MMLU_CACHE_PATH.write_text(
+            mmlu_cache_path().parent.mkdir(parents=True, exist_ok=True)
+            mmlu_cache_path().write_text(
                 json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-            print(f"[mmlu] cached {len(cache)} questions to {MMLU_CACHE_PATH}")
+            print(f"[mmlu] cached {len(cache)} questions to {mmlu_cache_path()}")
             _DISK_CACHE = cache
 
     by_idx = {int(item["idx"]): item for item in _DISK_CACHE}
@@ -139,7 +144,7 @@ def evaluate_mmlu_generation(
 
 
 __all__ = [
-    "MMLU_CACHE_PATH",
+    "mmlu_cache_path",
     "load_mmlu_items", "build_mmlu_prompt",
     "evaluate_mmlu_generation",
 ]
