@@ -30,7 +30,16 @@ Other deliberate differences:
   checkpoint's `evaluation_summary.json` records the rule used (`selection`).
 - **CRISP Llama LoRA batch size** is 8, Clara's value, for every concept
   except WMDP. WMDP uses 4, because its ~1000-character passages ran out of
-  memory at 8 on an 80 GB H100.
+  memory at 8 on an 80 GB H100. CRISP's LoRA loop has no gradient
+  accumulation, so WMDP really trains with batch 4.
+
+## WMDP data
+
+- **No passage is dropped by length.** The WMDP sources are capped at 1000
+  characters and CRISP's `max_len` is 2000, so all 300 forget passages are used.
+- **The retain set is the generic one.** WMDP uses the same neutral retain
+  sentences as every other concept, so its retain texts are general-domain and
+  about 10x shorter than its forget passages (median ~100 vs 1000 characters).
 
 ## Evaluation protocol
 
