@@ -44,10 +44,10 @@ notebooks/.ipynb_checkpoints/
 
 /slurm*/
 
-# WMDP source files (cleaned forget/retain corpora, MCQ JSON), the input of
-# scripts/prepare_wmdp_concepts_for_ember.py. They were downloaded by
-# prepare_wmdp_corpora.py / prepare_wmdp_mcq.py, which are no longer in the repo
-# (tag archive/add-code-local). data/*.json already holds the WMDP concepts.
+# WMDP source files (cleaned forget/retain corpora, MCQ JSON), written by
+# scripts/prepare_wmdp_corpora.py and prepare_wmdp_mcq.py and read by
+# prepare_wmdp_concepts_for_ember.py (README: "WMDP data").
+# data/*.json already holds the WMDP concepts.
 data/wmdp/*/
 
 tmp

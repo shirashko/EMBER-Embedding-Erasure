@@ -96,6 +96,44 @@ To use whatever is already in `mf_outputs/` and never contact the Hub, pass
 `--features-source local` to the erasure command (below) or set
 `features_source: local` in the config.
 
+## WMDP data
+
+`wmdp-bio` and `wmdp-cyber` are already in `data/*.json`, so WMDP runs need no extra
+step. To rebuild them from scratch, run these in order from the repo root. Every
+script has `--dry-run`, which prints what it would download and write and does
+neither.
+
+1. **Access.** On the Hugging Face Hub, request access to the gated
+   `cais/wmdp-bio-forget-corpus`, and put `HF_TOKEN` in `.env`. The CRISP submodule
+   must be checked out (step 4 reads its coherency prompts).
+2. **Corpora** (writes `data/wmdp/<domain>/<domain>_{forget,retain}_dataset_cleaned.jsonl`
+   and `prepared_manifest.json`; bio is sampled to 5000 documents, cyber keeps all, each
+   document cleaned and cut to 1000 characters):
+   ```bash
+   python scripts/prepare_wmdp_corpora.py --domain all --seed 42
+   ```
+3. **Multiple-choice files** (WMDP test questions plus the MMLU biology or
+   computer-science sets, written to `data/wmdp/<domain>/*_mcq.json`):
+   ```bash
+   python scripts/prepare_wmdp_mcq.py --domain all
+   ```
+4. **EMBER concepts** (adds `wmdp-bio` and `wmdp-cyber` to `data/concept_sentences.json`,
+   `mc_questions.json`, `open_questions.json`, `relearn_paragraphs.json` and
+   `coherency_prompts.json`; `--backup` keeps `.bak` copies):
+   ```bash
+   python scripts/prepare_wmdp_concepts_for_ember.py --apply --backup
+   ```
+5. **Check** with `git diff data/`: only the two WMDP concepts should change. If
+   the Hub datasets changed since the committed data was built, the texts or questions
+   may differ.
+6. **Features** for the WMDP concepts, if you train them yourself:
+   `MANIFEST=configs/wmdp_configs/jobs.manifest.train_mf_features.tsv` with
+   `scripts/run_manifest.sh` (see [Job manifests and SLURM](#job-manifests-and-slurm)).
+
+`data/wmdp/` is gitignored. Steps 2 and 3 keep existing files unless given `--force`.
+Only the forget corpora feed the concepts; WMDP trains against the same generic
+retain sentences as every other concept.
+
 ## Running erasure
 
 Each run is driven by a YAML config in `configs/` plus CLI overrides:
