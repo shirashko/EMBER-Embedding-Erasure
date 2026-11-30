@@ -31,10 +31,12 @@ pip install -e .
 cp .env.example .env   # then add your HF_TOKEN and GEMINI_API_KEY
 ```
 
-The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES).
+The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES). Code imports them only through `ember/external.py`, which raises an error naming the `git submodule update` command if one is missing.
 `HF_TOKEN` is needed to download gated models (e.g. Llama-3.1-8B-Instruct);
 `GEMINI_API_KEY` is needed for feature interpretation and the Alpaca coherence judge
-(the erasure grids run without it). See `.env.example` for details.
+(the erasure grids run without it). See `.env.example` for details. Check the key with
+`python -m ember.evals.gemini --check`. Gemini is called through Vertex AI express mode;
+set `EMBER_GEMINI_VERTEXAI=0` to use the Gemini Developer API instead.
 
 ## Concept features
 
@@ -109,21 +111,118 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 `<model>` is `gemma` or `llama`. For example, `configs/rmu_ember_llama.yaml` runs RMU
 with EMBER on Llama.
 
+**Config files.** A config has shared sections (`ember_step`, `feature_selection`,
+`hp_selection`, `eval`, `relearning`, `checkpoint`) and one section named after its
+method (for example `crisp:`). Each method defines its section in
+`ember/erasure/methods/<method>.py`. Loading is strict: an unknown key, or another
+method's section, is an error that suggests the closest valid key. A config can start
+from another with `extends:` (a path relative to the file, or a list of paths). Nested
+sections merge key by key; lists and scalars replace. Variants are short overlays, for
+example `configs/wmdp_configs/crisp_llama.yaml`:
+
+```yaml
+extends: ../crisp_llama.yaml
+crisp:
+  lora_batch_size: 4
+```
+
 **Modes**: `--train-eval {mc,open}` selects the question format that drives the grid
 search. The pipeline runs a grid search, validates the top configurations, evaluates
 the best one on the held-out test set, and (if enabled) measures relearning.
 
-**Results** are written under:
+**Outputs** go under the config's `output_root` (default `outputs/`; `--output-root`
+overrides it):
 
 ```
-results/<method>[_ef]/<model>/rank<R>/seed<S>/
+outputs/results/<method>[_ef]/<model>/rank<R>/seed<S>/
     train_<mode>/   # grid search + validation
     test_<mode>/    # final-test metrics and relearning
+outputs/checkpoints/<method>[_ef]/<model>/<concept>/   # with checkpoint.enabled
 ```
 
 The `_ef` suffix marks runs that used EMBER as a pre-step (method + EMBER). Metrics
 include efficacy, specificity, MMLU retention, Alpaca instruction-following and
 fluency, the harmonic aggregate, and post-relearning accuracy.
+
+See [docs/EVALUATION_NOTES.md](docs/EVALUATION_NOTES.md) for how this setup differs from
+Clara's published one and for notes on the evaluation protocol.
+
+Output files hold only what the run computed:
+- **EMBER columns:** `delta_embed`, `k_features_embed` and `n_tokens_edited` appear only
+  for EMBER or with `ember_step.enabled`.
+- **Alpaca columns:** these appear only where Alpaca is scored. That means the EMBER grid
+  when the judge is on, and validation and the final test with `eval.alpaca: true` and
+  the judge on.
+- **Open-QA final test:** with `--skip-llm-judge`, `final_test_open.csv` is not written,
+  because open-QA answers need the judge.
+
+**Raw generations.** With `eval.save_generations: true`, the default, the final test
+saves every multiple-choice answer the model generated. The files are written to
+`test_<mode>/<concept>/` and copied into the checkpoint's `evaluation/` folder:
+- `generations_final_test_mc.jsonl`: the final MC pass (MMLU, QA, similar-domain).
+- `generations_relearning_qa_mc.jsonl`: the post-relearning MC evaluation (QA and
+  similar-domain).
+
+Each line has `set`, `question_id`, `raw` (the generated text), `parsed` (the letter
+found, or null), `correct_letter`, `valid` and `correct`. The counts of `valid` and
+`correct` reproduce the CSV's accuracy and invalid-rate columns. A pass that didn't run
+writes no file. The grid and validation stages don't save generations. Each concept
+adds about 150 KB plus 20 KB, the same for Gemma and Llama.
+
+### Reproducing selected cells
+
+`configs/reproduce/selected_hyperparameters.yaml` holds the selected cell for every
+model, method and concept. A reproduce run is resolved from that table at run time:
+
+```bash
+python -m ember.run_erasure --reproduce snmf/gemma --concepts Golf
+python -m ember.reproduce export --out /tmp/reproduce_configs   # inspect them as configs
+```
+
+### Job manifests and SLURM
+
+Batches of runs are listed in tab-separated manifests with one header row:
+
+```
+kind       target                    concept   train_eval  features_source  args
+config     configs/rmu_qwen.yaml     Golf      mc          local            --skip-llm-judge
+reproduce  snmf/gemma                Golf      -           -                -
+```
+
+`scripts/run_manifest.sh` runs one row, or all of them with `RUN_ALL=1`.
+`scripts/slurm/ember_array.slurm` runs one row per array task:
+
+```bash
+MANIFEST=configs/qwen_configs/jobs.manifest.rmu.tsv sbatch --array=0-9 scripts/slurm/ember_array.slurm
+```
+
+Skipping the LLM judge is always explicit, either in the `args` column or with
+`SKIP_LLM_JUDGE=1`. Feature training uses the same runner, with `features` rows
+(`target` is the model; `args` takes `--rank`, `--seed`, `--tracks`, `--with-embedding`,
+`--skip-interpret`), for example in `configs/qwen_configs/jobs.manifest.train_mf_features.tsv`.
+
+### Reports
+
+Tables are built from the `evaluation/evaluation_summary.json` saved with each
+checkpoint:
+
+```bash
+python -m ember.reporting summary      # one row per checkpoint -> outputs/reports/summary_table.csv
+python -m ember.reporting test-table   # test scores per model/concept/method
+python -m ember.reporting seed-scores  # per-config scores and mean/std for one seed
+python -m ember.reporting compare      # reproduce runs vs configs/reproduce/selected_hyperparameters.yaml
+```
+
+### Publishing to the Hugging Face Hub
+
+`scripts/hf/` holds the publishing tools; run each with `--help` for its options:
+- `upload.py`: uploads unlearned checkpoints with generated model cards. There is a SLURM
+  example in `slurm/upload.slurm`.
+- `refresh_readmes.py`: regenerates the model cards of checkpoints already on the Hub.
+- `setup_collection.py`: maintains the Hub collection.
+- `upload_mf_outputs.py`: uploads SNMF features from `mf_outputs/`. This is how the
+  Qwen3.5 features reach the Hub; set `EMBER_FEATURES_REPO` to download them with
+  `features_source: hf`.
 
 ## Citation
 

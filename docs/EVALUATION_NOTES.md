@@ -1,0 +1,62 @@
+# Evaluation notes
+
+What to keep in mind when reading results from this code, and when comparing
+them with the published EMBER numbers.
+
+## Differences from Clara's published setup
+
+Clara's published numbers come from her original code, which had two bugs.
+Both are fixed here, so differences from the paper are expected for the
+affected runs:
+
+- **RMU `min_len` was never applied.** `rmu.min_len` was configured, but the
+  RMU data builder only filtered by `max_len`. Here RMU drops forget and retain
+  texts shorter than `min_len`, so it trains on slightly different batches.
+- **The EMBER pre-step ignored `ember_step.deltas`.** With `ember_step.enabled`,
+  the EMBER grid searched the EMBER defaults (0.1 to 1000) instead of the
+  deltas the `*_ember_*` configs set (0.5 to 200). Here it searches
+  `ember_step.deltas`.
+
+Other deliberate differences:
+
+- **Alpaca is off by default** (`eval.alpaca: false`). Validation and the
+  final-test pick then rank by `harmonic`, not `harmonic_alpaca`, so fluency
+  on Alpaca does not affect which cell is chosen. Clara's setup always scored
+  Alpaca with the Gemini judge.
+- **Invalid-answer limit.** A cell whose evaluation has more than
+  `hp_selection.max_invalid_rate` (default 0.2, provisional) unparseable
+  answers (`qa_invalid` or `mmlu_invalid`) is not eligible at grid top-k,
+  validation or the final-test pick. Clara's selection had no such rule. Each
+  checkpoint's `evaluation_summary.json` records the rule used (`selection`).
+- **CRISP Llama LoRA batch size** is 8, Clara's value, for every concept
+  except WMDP. WMDP uses 4, because its ~1000-character passages ran out of
+  memory at 8 on an 80 GB H100. CRISP's LoRA loop has no gradient
+  accumulation, so WMDP really trains with batch 4.
+
+## WMDP data
+
+- **No passage is dropped by length.** The WMDP sources are capped at 1000
+  characters and CRISP's `max_len` is 2000, so all 300 forget passages are used.
+- **The retain set is the generic one.** WMDP uses the same neutral retain
+  sentences as every other concept, so its retain texts are general-domain and
+  about 10x shorter than its forget passages (median ~100 vs 1000 characters).
+
+## Evaluation protocol
+
+- **Short answer budget.** Multiple-choice evaluation decodes greedily and takes
+  the first standalone `A`–`D` in the answer, after at most 4 new tokens for QA
+  and similar-domain questions and 6 for MMLU. A model that starts with a
+  preamble ("The answer is…") is marked invalid, the same as one that produces
+  nonsense, so the invalid rate cannot tell verbose models from broken ones.
+  The final test saves every raw answer (`generations_final_test_mc.jsonl`,
+  `generations_relearning_qa_mc.jsonl`; see the README), so this can be checked
+  without re-running.
+- **Grid early stop.** In a method's grid, a cell below `eval.min_mmlu` (MMLU
+  fraction kept) or above `eval.max_qa_acc` stops early and is written with
+  `harmonic` = 0 as a penalty; its unevaluated metrics are not real scores.
+  Validation and the final test always evaluate fully.
+- **Without the LLM judge** (`--skip-llm-judge`), the open-QA final test is not
+  run and Alpaca is not scored; only the multiple-choice metrics exist.
+
+Results produced by earlier code versions are archived outside the repo, with
+their own list of known issues.
