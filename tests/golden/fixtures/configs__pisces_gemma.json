@@ -1449,9 +1449,6 @@
   },
   "features_source": "hf",
   "final_test_only": false,
-  "hp_selection": {
-   "max_invalid_rate": 0.2
-  },
   "method": "pisces",
   "model_name": "google/gemma-2-2b-it",
   "output_root": "outputs",

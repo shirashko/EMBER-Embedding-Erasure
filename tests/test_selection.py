@@ -79,112 +79,87 @@ class EmbedDeltaTest(unittest.TestCase):
         # Regression: a missing harmonic_alpaca used to be read as 0, which
         # forced delta_embed to 0 (embedding step silently off).
         grid = self._grid([0.2, 0.9, 0.4], [NAN, NAN, NAN])
-        row = selection.select_embed_delta(grid, primary=selection.rank_column(False), max_invalid_rate=None).best
+        row = selection.select_embed_delta(grid, primary=selection.rank_column(False)).best
         self.assertEqual(row["delta_embed"], 1.0)
 
     def test_all_zero_scores_force_delta_zero(self):
         grid = self._grid([0.0, 0.0, 0.0], [0.0, 0.0, 0.0])
-        row = selection.select_embed_delta(grid, primary="harmonic_alpaca", max_invalid_rate=None).best
+        row = selection.select_embed_delta(grid, primary="harmonic_alpaca").best
         self.assertEqual(row["delta_embed"], 0.0)
 
     def test_missing_scores_raise(self):
         grid = self._grid([0.2, 0.9, 0.4], [0.5, NAN, 0.1])
         with self.assertRaises(SelectionError):
-            selection.select_embed_delta(grid, primary="harmonic_alpaca", max_invalid_rate=None).best
+            selection.select_embed_delta(grid, primary="harmonic_alpaca").best
 
     def test_ties_prefer_smaller_delta(self):
         grid = self._grid([0.9, 0.9, 0.4], [NAN] * 3)
-        row = selection.select_embed_delta(grid, primary="harmonic", max_invalid_rate=None).best
+        row = selection.select_embed_delta(grid, primary="harmonic").best
         self.assertEqual(row["delta_embed"], 0.1)
 
 
 
-class InvalidRateLimitTest(unittest.TestCase):
-    """hp_selection.max_invalid_rate: grid top-k, validation and final-test pick."""
+class InvalidRateTieBreakTest(unittest.TestCase):
+    """No cell is excluded for unparseable answers; they only break exact score ties."""
 
     def _cells(self):
-        # Cell 0 scores best only because 92% of its QA answers are unparseable.
         return pd.DataFrame({
             "lr": [1e-5, 2e-5, 3e-5, 4e-5],
-            "harmonic": [0.87, 0.82, 0.77, 0.70],
-            "qa_invalid": [0.92, 0.00, 0.10, 0.25],
-            "mmlu_invalid": [0.00, 0.00, 0.00, 0.30],
+            "harmonic": [0.87, 0.82, 0.82, 0.70],
+            "qa_invalid": [0.92, 0.30, 0.10, 0.00],
+            "mmlu_invalid": [0.00, 0.00, 0.20, 0.00],
         })
 
-    def test_split_by_invalid_rate(self):
-        passing, excluded = selection.split_by_invalid_rate(self._cells(), 0.2)
-        self.assertEqual(list(passing["lr"]), [2e-5, 3e-5])
-        self.assertEqual(list(excluded["lr"]), [1e-5, 4e-5])
-
-    def test_select_skips_broken_cell(self):
-        sel = selection.select(self._cells(), primary="harmonic", max_invalid_rate=0.2)
-        self.assertAlmostEqual(sel.best["harmonic"], 0.82)
-        self.assertEqual((sel.n_candidates, sel.n_excluded, sel.none_passed), (4, 2, False))
-
-    def test_limit_one_keeps_every_cell(self):
-        sel = selection.select(self._cells(), primary="harmonic", max_invalid_rate=1.0)
+    def test_best_score_wins_even_with_many_invalid_answers(self):
+        sel = selection.select(self._cells(), primary="harmonic")
         self.assertAlmostEqual(sel.best["harmonic"], 0.87)
-        self.assertEqual(sel.n_excluded, 0)
+        self.assertEqual(sel.n_candidates, 4)
 
-    def test_topk_respects_limit(self):
-        sel = selection.select(self._cells(), primary="harmonic", max_invalid_rate=0.2, k=3)
-        self.assertEqual(list(sel.rows["lr"]), [2e-5, 3e-5])
+    def test_exact_tie_goes_to_the_lower_invalid_rate(self):
+        # lr 2e-5 and 3e-5 tie at 0.82; max invalid rates are 0.30 and 0.20.
+        rows = selection.select(self._cells(), primary="harmonic", k=3).rows
+        self.assertEqual(list(rows["lr"]), [1e-5, 3e-5, 2e-5])
 
-    def test_none_passing_ranks_all_and_flags_it(self):
-        df = self._cells().assign(qa_invalid=[0.9, 0.8, 0.7, 0.6])
-        sel = selection.select(df, primary="harmonic", max_invalid_rate=0.2)
-        self.assertTrue(sel.none_passed)
-        self.assertAlmostEqual(sel.best["harmonic"], 0.87)
+    def test_invalid_rate_is_the_max_with_missing_as_zero(self):
+        df = pd.DataFrame({"qa_invalid": [0.1, NAN, NAN], "mmlu_invalid": [0.3, 0.2, NAN]})
+        self.assertEqual(list(selection.invalid_rate(df)), [0.3, 0.2, 0.0])
+        self.assertEqual(list(selection.invalid_rate(pd.DataFrame({"x": [1]}))), [0.0])
 
-    def test_column_without_values_is_ignored(self):
-        # Open-QA runs have no parsed QA answers: an all-NaN qa_invalid must
-        # not exclude every candidate.
-        df = self._cells().assign(qa_invalid=[NAN] * 4, mmlu_invalid=[0.0] * 4)
-        sel = selection.select(df, primary="harmonic", max_invalid_rate=0.2)
-        self.assertEqual(sel.n_excluded, 0)
-        self.assertAlmostEqual(sel.best["harmonic"], 0.87)
+    def test_equal_invalid_rate_falls_back_to_smaller_parameters(self):
+        df = self._cells().assign(qa_invalid=[0.0] * 4, mmlu_invalid=[0.0] * 4)
+        rows = selection.select(df, primary="harmonic", k=3).rows
+        self.assertEqual(list(rows["lr"]), [1e-5, 2e-5, 3e-5])
+        self.assertNotIn("__invalid_rate", rows.columns)
 
     def test_describe_records_the_rule(self):
-        sel = selection.select(self._cells(), primary="harmonic", max_invalid_rate=0.2)
-        self.assertEqual(sel.describe(), {
-            "rank_column": "harmonic", "max_invalid_rate": 0.2, "n_candidates": 4,
-            "n_excluded_invalid": 2, "none_passed_invalid_limit": False})
+        sel = selection.select(self._cells(), primary="harmonic")
+        self.assertEqual(sel.describe("top_hps_valid.csv"), {
+            "source": "top_hps_valid.csv", "rank_column": "harmonic",
+            "tie_break": selection.TIE_BREAK, "n_candidates": 4})
 
 
-    def test_describe_with_source(self):
-        sel = selection.select(self._cells(), primary="harmonic", max_invalid_rate=0.2)
-        rec = sel.describe("top_hps_valid.csv")
-        self.assertEqual(rec["source"], "top_hps_valid.csv")
-        self.assertEqual(rec["max_invalid_rate"], 0.2)
+class EmbedDeltaTieBreakTest(unittest.TestCase):
+    """The EMBER best-delta pick: score, then invalid rate, then the smaller delta."""
 
-
-
-class EmbedDeltaInvalidLimitTest(unittest.TestCase):
-    """hp_selection.max_invalid_rate also applies to the EMBER best-delta pick."""
-
-    def _grid(self, qa_invalid):
-        return pd.DataFrame({"delta_embed": [0.1, 1.0, 10.0],
-                             "harmonic": [0.4, 0.6, 0.95],
+    def _grid(self, harmonic, qa_invalid):
+        return pd.DataFrame({"delta_embed": [0.1, 1.0, 10.0], "harmonic": harmonic,
                              "harmonic_alpaca": [NAN] * 3,
                              "qa_invalid": qa_invalid, "mmlu_invalid": [0.0] * 3})
 
-    def test_broken_delta_is_skipped(self):
-        # delta 10 scores best only because 90% of its QA answers are unparseable.
-        sel = selection.select_embed_delta(self._grid([0.0, 0.05, 0.9]),
-                                           primary="harmonic", max_invalid_rate=0.2)
-        self.assertEqual(sel.best["delta_embed"], 1.0)
-        self.assertEqual((sel.n_excluded, sel.none_passed), (1, False))
-
-    def test_no_eligible_delta_skips_embedding_step(self):
-        sel = selection.select_embed_delta(self._grid([0.5, 0.6, 0.9]),
-                                           primary="harmonic", max_invalid_rate=0.2)
-        self.assertEqual(sel.best["delta_embed"], 0.0)
-        self.assertTrue(sel.none_passed)
-
-    def test_no_limit_keeps_previous_behaviour(self):
-        sel = selection.select_embed_delta(self._grid([0.0, 0.05, 0.9]),
-                                           primary="harmonic", max_invalid_rate=None)
+    def test_best_score_wins_even_with_many_invalid_answers(self):
+        sel = selection.select_embed_delta(self._grid([0.4, 0.6, 0.95], [0.0, 0.05, 0.9]),
+                                           primary="harmonic")
         self.assertEqual(sel.best["delta_embed"], 10.0)
+
+    def test_tie_goes_to_lower_invalid_rate_before_smaller_delta(self):
+        sel = selection.select_embed_delta(self._grid([0.9, 0.9, 0.4], [0.3, 0.1, 0.0]),
+                                           primary="harmonic")
+        self.assertEqual(sel.best["delta_embed"], 1.0)
+
+    def test_all_zero_skips_the_embedding_step(self):
+        sel = selection.select_embed_delta(self._grid([0.0, 0.0, 0.0], [0.0] * 3),
+                                           primary="harmonic")
+        self.assertEqual(sel.best["delta_embed"], 0.0)
 
 
 if __name__ == "__main__":

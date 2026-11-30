@@ -162,20 +162,15 @@ def load_done_set(hp_csv: Path, key_cols: Sequence[str]) -> set:
 
 # Ranking and tie-break rules live in ember.erasure.selection (torch-free).
 
-def write_topk(hp_csv: Path, out_path: Path, concept: str, *, k: int,
-               max_invalid_rate: float) -> Optional["selection.Selection"]:
-    """Write ``concept``'s top-K grid rows (by ``harmonic``) to ``out_path``.
-
-    Cells above ``max_invalid_rate`` unparseable answers are not eligible
-    (unless none passes; see :func:`selection.select`).
-    """
+def write_topk(hp_csv: Path, out_path: Path, concept: str, *, k: int
+               ) -> Optional["selection.Selection"]:
+    """Write ``concept``'s top-K grid rows (by ``harmonic``) to ``out_path``."""
     df = read_csv_safe(hp_csv)
     if df.empty:
         return None
     if "concept" in df.columns:
         df = df[df["concept"].astype(str) == str(concept)].copy()
-    sel = selection.select(df, primary=selection.HARMONIC,
-                           max_invalid_rate=max_invalid_rate, k=k)
+    sel = selection.select(df, primary=selection.HARMONIC, k=k)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sel.rows.to_csv(out_path, index=False)
     return sel

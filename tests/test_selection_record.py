@@ -17,7 +17,7 @@ import pandas as pd
 @unittest.skipUnless(os.environ.get("EMBER_SLOW_TESTS"), "set EMBER_SLOW_TESTS=1")
 class SelectionRecordTest(unittest.TestCase):
     def test_pick_and_record(self):
-        from ember.erasure import pipeline
+        from ember.erasure import pipeline, selection
         from ember.erasure.recorder import RunRecorder
         from ember.erasure.config import RunConfig
         from ember.erasure.methods.base import get
@@ -33,14 +33,15 @@ class SelectionRecordTest(unittest.TestCase):
             cfg.output_root = str(tmp / "out")
             train_dir = tmp / "train_mc" / "Golf"
             train_dir.mkdir(parents=True)
-            # Validation rows with Alpaca off: harmonic_alpaca all NaN. The top
-            # harmonic cell is broken (92% unparseable QA answers).
+            # Validation rows with Alpaca off: harmonic_alpaca all NaN. The two
+            # top cells tie at 0.87; the second has no unparseable answers, so it
+            # wins the tie (no cell is excluded for its invalid rate).
             pd.DataFrame({
                 "concept": ["Golf"] * 3,
                 "lr": [3e-4, 3e-4, 1e-4], "alpha": [100.0, 300.0, 300.0],
                 "steering": [30.0] * 3,
                 "setting_name": ["S3_lid11_L91011"] * 3,
-                "harmonic": [0.87, 0.82, 0.77],
+                "harmonic": [0.87, 0.87, 0.77],
                 "harmonic_alpaca": [float("nan")] * 3,
                 "qa_invalid": [0.92, 0.00, 0.94], "mmlu_invalid": [0.0, 0.0, 0.0],
             }).to_csv(train_dir / "top_hps_valid.csv", index=False)
@@ -48,11 +49,10 @@ class SelectionRecordTest(unittest.TestCase):
             best, record = pipeline._pick_best_hp_for_test(
                 get("rmu"), cfg, EvalPolicy.from_config(cfg),
                 train_dir / "hps.csv", train_dir / "top_hps_valid.csv")
-            self.assertAlmostEqual(best["harmonic"], 0.82)
+            self.assertEqual((best["harmonic"], best["alpha"], best["qa_invalid"]), (0.87, 300.0, 0.0))
             self.assertEqual(record, {
                 "source": "top_hps_valid.csv", "rank_column": "harmonic",
-                "max_invalid_rate": 0.2, "n_candidates": 3,
-                "n_excluded_invalid": 2, "none_passed_invalid_limit": False})
+                "tie_break": selection.TIE_BREAK, "n_candidates": 3})
 
             paths = RunPaths.from_config(cfg)
             ckpt = paths.checkpoint("Golf")
@@ -63,7 +63,7 @@ class SelectionRecordTest(unittest.TestCase):
                 selection=record)
             summary = json.loads((ckpt / "evaluation" / "evaluation_summary.json").read_text())
             self.assertEqual(summary["selection"], record)
-            self.assertAlmostEqual(summary["train"]["top_hps_valid"][0]["harmonic"], 0.82)
+            self.assertEqual(summary["train"]["top_hps_valid"][0]["alpha"], 300.0)
 
 
 if __name__ == "__main__":

@@ -261,7 +261,7 @@ class RunRecorder:
             "train_eval": self.cfg.train_eval,
             "selected_hyperparameters": selected_hyperparameters,
             # How the final-test cell was chosen (source file, ranking column,
-            # invalid-answer limit, candidate counts).
+            # tie-break rule, candidate count).
             "selection": selection,
             "train": train_rows,
             "test": test_rows,

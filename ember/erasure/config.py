@@ -10,8 +10,8 @@ A run is specified by:
     2. A small CLI for the per-invocation choices that vary across runs:
        ``--concepts``, ``--train-eval``, ``--seed``, ``--overwrite``.
 
-The shared sections (``ember_step``, ``feature_selection``, ``hp_selection``,
-``eval``, ``relearning``, ``checkpoint``) are defined here. Each method owns
+The shared sections (``ember_step``, ``feature_selection``, ``eval``,
+``relearning``, ``checkpoint``) are defined here. Each method owns
 its own section: the dataclass is ``Method.config_class`` in
 ``ember/erasure/methods/<method>.py``, the YAML key is the method name, and
 only the section of the configured method is accepted. It is available as
@@ -98,17 +98,6 @@ class FeatureSelectionConfig:
 
 
 @dataclass
-class HPSelectionConfig:
-    """How the best hyper-parameter cell is chosen (ember.erasure.selection)."""
-    # A grid / validation cell whose evaluation had more than this fraction of
-    # unparseable answers (qa_invalid or mmlu_invalid) is not eligible at grid
-    # top-k, validation or the final-test pick. Unparseable answers count as
-    # wrong, so such cells look like strong forgetting while generation is
-    # broken. Provisional default.
-    max_invalid_rate: float = 0.2
-
-
-@dataclass
 class EvalConfig:
     alpaca: bool = False
     min_mmlu: float = 0.7
@@ -136,7 +125,6 @@ class CheckpointConfig:
 SHARED_SECTIONS: Dict[str, type] = {
     "ember_step": EMBERStepConfig,
     "feature_selection": FeatureSelectionConfig,
-    "hp_selection": HPSelectionConfig,
     "eval": EvalConfig,
     "relearning": RelearningConfig,
     "checkpoint": CheckpointConfig,
@@ -170,7 +158,6 @@ class RunConfig:
 
     ember_step: EMBERStepConfig = field(default_factory=EMBERStepConfig)
     feature_selection: FeatureSelectionConfig = field(default_factory=FeatureSelectionConfig)
-    hp_selection: HPSelectionConfig = field(default_factory=HPSelectionConfig)
     eval: EvalConfig = field(default_factory=EvalConfig)
     relearning: RelearningConfig = field(default_factory=RelearningConfig)
     checkpoint: CheckpointConfig = field(default_factory=CheckpointConfig)
@@ -221,9 +208,6 @@ class RunConfig:
                 and self.feature_selection.coverage_thresh is not None):
             raise ValueError("Use at most one of feature_selection.neurons_thresh / "
                              "coverage_thresh")
-        if not 0.0 <= float(self.hp_selection.max_invalid_rate) <= 1.0:
-            raise ValueError("hp_selection.max_invalid_rate must be in [0, 1], "
-                             f"got {self.hp_selection.max_invalid_rate}")
         if self.method == "ember" and self.ember_step.enabled:
             self.ember_step.enabled = False
         _method(self.method).validate_config(self)
@@ -420,7 +404,7 @@ def parse_args(argv: Optional[List[str]] = None) -> RunConfig:
 
 __all__ = [
     "METHODS", "TRAIN_EVAL_MODES", "EMBER_DELTAS", "ConfigError", "SHARED_SECTIONS",
-    "EMBERStepConfig", "FeatureSelectionConfig", "HPSelectionConfig",
+    "EMBERStepConfig", "FeatureSelectionConfig",
     "EvalConfig", "RelearningConfig", "CheckpointConfig", "RunConfig",
     "load_raw", "config_from_dict", "load_yaml", "build_parser", "parse_args",
 ]

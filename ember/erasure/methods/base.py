@@ -155,14 +155,12 @@ class Method(ABC):
         Returns a :class:`ember.erasure.selection.Selection` (rows + how they
         were chosen), or None if there are no rows. Default: top row by
         ``harmonic`` (the grid stage never evaluates Alpaca for these
-        methods) among cells within ``hp_selection.max_invalid_rate``. EMBER
-        overrides it because its grid does evaluate Alpaca.
+        methods). EMBER overrides it because its grid does evaluate Alpaca.
         """
         from ember.erasure import selection
         if hps_df is None or hps_df.empty:
             return None
-        return selection.select(hps_df, primary=selection.HARMONIC,
-                                max_invalid_rate=common.hp_selection.max_invalid_rate)
+        return selection.select(hps_df, primary=selection.HARMONIC)
 
     def writes_topk_csv(self) -> bool:
         """Whether to write ``top_hps.csv`` after the grid finishes.

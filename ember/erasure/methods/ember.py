@@ -132,13 +132,10 @@ class EMBERMethod(Method):
         return selection.rank_column(EvalPolicy.from_config(common).ember_grid_alpaca)
 
     def hp_selection(self, hps_df: Any, common: RunConfig) -> Optional[Any]:
-        # Best-delta rule: invalid-answer limit, then rank; delta 0 if no
-        # delta is eligible or none helped (selection.select_embed_delta).
+        # Best-delta rule: rank; delta 0 if none helped (selection.select_embed_delta).
         if hps_df is None or hps_df.empty:
             return None
-        return selection.select_embed_delta(
-            hps_df, primary=self._grid_rank_column(common),
-            max_invalid_rate=common.hp_selection.max_invalid_rate)
+        return selection.select_embed_delta(hps_df, primary=self._grid_rank_column(common))
 
     def after_concept_grid(self, concept: str, hp_csv_path: Path,
                            grid_out_dir: Path, common: RunConfig) -> None:
@@ -165,12 +162,6 @@ class EMBERMethod(Method):
         if df.empty:
             return
         sel = self.hp_selection(df, common)
-        if sel.n_excluded:
-            log.info("ember: %d/%d deltas excluded (qa_invalid or mmlu_invalid > %.2f)",
-                     sel.n_excluded, sel.n_candidates, sel.max_invalid_rate)
-        if sel.none_passed:
-            log.warning("ember: no delta within the invalid-answer limit %.2f; "
-                        "delta_embed=0 (embedding step skipped)", sel.max_invalid_rate)
         io.append_csv_row(grid_out_dir / "best_embed.csv", sel.best.to_dict(), columns=cols)
 
 

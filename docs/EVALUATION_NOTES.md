@@ -23,10 +23,12 @@ Other deliberate differences:
   final-test pick then rank by `harmonic`, not `harmonic_alpaca`, so fluency
   on Alpaca does not affect which cell is chosen. The original setup always
   scored Alpaca with the Gemini judge.
-- **Invalid-answer limit.** A cell whose evaluation has more than
-  `hp_selection.max_invalid_rate` (default 0.2, provisional) unparseable
-  answers (`qa_invalid` or `mmlu_invalid`) is not eligible at grid top-k,
-  validation or the final-test pick. The original selection had no such rule. Each
+- **Hyperparameter selection ties.** Selection ranks as the original code did
+  (by the ranking score, then by smaller parameters; for the EMBER best-delta pick,
+  the smaller delta). One addition: candidates that tie exactly on the score are
+  ordered by their invalid rate first, max(`qa_invalid`, `mmlu_invalid`) with a
+  missing value counted as 0. No cell is excluded for unparseable answers (an
+  earlier version of this code had such a limit; it was removed). Each
   checkpoint's `evaluation_summary.json` records the rule used (`selection`).
 - **CRISP Llama LoRA batch size** is 8, the original code's value, for every concept
   except WMDP. WMDP uses 4, because its ~1000-character passages ran out of

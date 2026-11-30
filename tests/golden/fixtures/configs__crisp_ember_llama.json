@@ -2970,9 +2970,6 @@
   },
   "features_source": "hf",
   "final_test_only": false,
-  "hp_selection": {
-   "max_invalid_rate": 0.2
-  },
   "method": "crisp",
   "model_name": "meta-llama/Llama-3.1-8B-Instruct",
   "output_root": "outputs",

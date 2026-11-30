@@ -152,7 +152,7 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 with EMBER on Llama.
 
 **Config files.** A config has shared sections (`ember_step`, `feature_selection`,
-`hp_selection`, `eval`, `relearning`, `checkpoint`) and one section named after its
+`eval`, `relearning`, `checkpoint`) and one section named after its
 method (for example `crisp:`). Each method defines its section in
 `ember/erasure/methods/<method>.py`. Loading is strict: an unknown key, or another
 method's section, is an error that suggests the closest valid key. A config can start

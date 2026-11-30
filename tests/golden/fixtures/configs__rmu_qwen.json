@@ -1534,9 +1534,6 @@
   },
   "features_source": "local",
   "final_test_only": false,
-  "hp_selection": {
-   "max_invalid_rate": 0.2
-  },
   "method": "rmu",
   "model_name": "Qwen/Qwen3.5-2B",
   "output_root": "outputs",

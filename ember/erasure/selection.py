@@ -12,10 +12,12 @@ silently ranking a subset or falling back to the first row.
 Rows written for no-op cells (e.g. ``delta_embed = 0``) carry explicit zeros,
 so they are rankable under either column.
 
-Before ranking, :func:`select` drops candidates whose evaluation produced too
-many unparseable answers (``qa_invalid`` / ``mmlu_invalid`` above
-``hp_selection.max_invalid_rate``): an unparseable answer counts as wrong, so such
-cells look like strong forgetting while the model is just broken.
+Ranking follows the original code: by the ranking column (descending), then by
+:data:`TIEBREAK_COLS` (ascending; for the EMBER best-delta pick, the smaller
+``delta_embed``). One addition: candidates that tie exactly on the ranking score
+are ordered by their invalid rate first, max(``qa_invalid``, ``mmlu_invalid``) with a
+missing value counted as 0, so of two equally scored cells the one with fewer
+unparseable answers wins. No candidate is excluded for its invalid rate.
 """
 from __future__ import annotations
 
@@ -65,36 +67,35 @@ def require_filled(df: pd.DataFrame, column: str, what: str = "candidates") -> N
             "--overwrite instead of ranking a subset.")
 
 
+def invalid_rate(df: pd.DataFrame) -> pd.Series:
+    """Per row: max(qa_invalid, mmlu_invalid); a missing value or column counts as 0."""
+    cols = [c for c in INVALID_RATE_COLS if c in df.columns]
+    if not cols:
+        return pd.Series(0.0, index=df.index)
+    return df[cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).max(axis=1)
+
+
+_INVALID_KEY = "__invalid_rate"
+TIE_BREAK = "max(qa_invalid, mmlu_invalid), then smaller parameters"
+
+
 def topk(df: pd.DataFrame, k: int, primary: str) -> pd.DataFrame:
-    """Top-``k`` rows by ``primary`` (descending) with deterministic tie-breaks."""
+    """Top-``k`` rows by ``primary`` (descending) with deterministic tie-breaks.
+
+    Exact ties on ``primary`` go to the lower invalid rate, then to
+    :data:`TIEBREAK_COLS` (ascending).
+    """
     if df.empty:
         return df
     require_filled(df, primary)
     work = df.copy()
     work[primary] = pd.to_numeric(work[primary], errors="coerce")
+    work[_INVALID_KEY] = invalid_rate(work)
     tie_cols = [c for c in TIEBREAK_COLS if c in work.columns and c != primary]
-    return work.sort_values(by=[primary] + tie_cols,
-                            ascending=[False] + [True] * len(tie_cols),
-                            kind="mergesort").head(k)
-
-
-def split_by_invalid_rate(df: pd.DataFrame, max_invalid_rate: float
-                          ) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Split rows into (passing, excluded) by the invalid-answer limit.
-
-    Only columns of :data:`INVALID_RATE_COLS` that have at least one value are
-    checked (open-QA runs have no parsed QA answers). In a checked column, a
-    row passes if its value is present and <= ``max_invalid_rate``.
-    """
-    active = [c for c in INVALID_RATE_COLS
-              if c in df.columns and pd.to_numeric(df[c], errors="coerce").notna().any()]
-    if df.empty or not active:
-        return df, df.iloc[0:0]
-    mask = pd.Series(True, index=df.index)
-    for col in active:
-        values = pd.to_numeric(df[col], errors="coerce")
-        mask &= values.notna() & (values <= max_invalid_rate)
-    return df.loc[mask], df.loc[~mask]
+    ranked = work.sort_values(by=[primary, _INVALID_KEY] + tie_cols,
+                              ascending=[False, True] + [True] * len(tie_cols),
+                              kind="mergesort").head(k)
+    return ranked.drop(columns=[_INVALID_KEY])
 
 
 @dataclass
@@ -102,12 +103,7 @@ class Selection:
     """Result of :func:`select`: the chosen rows and how they were chosen."""
     rows: pd.DataFrame
     rank_column: str
-    max_invalid_rate: Optional[float]
     n_candidates: int
-    n_excluded: int
-    # Every candidate exceeded the invalid-answer limit, so all of them were
-    # ranked instead (logged as a warning; e.g. pinned single-cell runs).
-    none_passed: bool = False
 
     @property
     def best(self) -> Optional[pd.Series]:
@@ -118,39 +114,28 @@ class Selection:
         ``evaluation_summary.json`` so results selected under different rules
         can be told apart."""
         out = {"source": source} if source is not None else {}
-        return {**out, "rank_column": self.rank_column,
-                "max_invalid_rate": self.max_invalid_rate,
-                "n_candidates": self.n_candidates,
-                "n_excluded_invalid": self.n_excluded,
-                "none_passed_invalid_limit": self.none_passed}
+        return {**out, "rank_column": self.rank_column, "tie_break": TIE_BREAK,
+                "n_candidates": self.n_candidates}
 
 
-def select(df: pd.DataFrame, *, primary: str, max_invalid_rate: float,
-           k: int = 1) -> Selection:
-    """Apply the invalid-answer limit, then take the top ``k`` by ``primary``."""
+def select(df: pd.DataFrame, *, primary: str, k: int = 1) -> Selection:
+    """The top ``k`` rows by ``primary`` (see :func:`topk` for ties)."""
     if df.empty:
-        return Selection(df, primary, max_invalid_rate, 0, 0)
-    passing, excluded = split_by_invalid_rate(df, max_invalid_rate)
-    none_passed = passing.empty
-    pool = df if none_passed else passing
-    return Selection(rows=topk(pool, k=k, primary=primary), rank_column=primary,
-                     max_invalid_rate=max_invalid_rate, n_candidates=len(df),
-                     n_excluded=len(excluded), none_passed=none_passed)
+        return Selection(df, primary, 0)
+    return Selection(rows=topk(df, k=k, primary=primary), rank_column=primary,
+                     n_candidates=len(df))
 
 
-def select_embed_delta(df: pd.DataFrame, *, primary: str,
-                       max_invalid_rate: Optional[float]) -> Selection:
+def select_embed_delta(df: pd.DataFrame, *, primary: str) -> Selection:
     """Best EMBER-grid row (one ``delta_embed``) for one concept.
 
-    Rows above ``max_invalid_rate`` unparseable answers are not eligible (None
-    disables the limit). Among the rest, rank by ``primary``; ties go to the
-    smaller ``delta_embed``. If every eligible row scores exactly 0, or no row
-    is eligible, the smallest-delta row is returned with ``delta_embed``
-    forced to 0.0: the embedding step is skipped rather than applying a delta
-    that did not help or broke the model's answers.
+    Ranked by ``primary``; exact ties go to the lower invalid rate, then to the
+    smaller ``delta_embed``. If every row scores exactly 0, the smallest-delta row
+    is returned with ``delta_embed`` forced to 0.0: no delta helped, so the
+    embedding step is skipped.
 
-    ``primary`` must be fully filled. (Previously a missing ``harmonic_alpaca``
-    was read as 0, so skipping the LLM judge silently forced delta to 0.)
+    ``primary`` must be fully filled. (The original code read a missing
+    ``harmonic_alpaca`` as 0, so skipping the LLM judge silently forced delta to 0.)
     """
     work = df.copy()
     work["delta_embed"] = pd.to_numeric(work["delta_embed"], errors="coerce")
@@ -159,28 +144,19 @@ def select_embed_delta(df: pd.DataFrame, *, primary: str,
         raise SelectionError("select_embed_delta: no rows with a valid delta_embed")
     require_filled(work, primary, "EMBER-grid rows")
     work[primary] = pd.to_numeric(work[primary], errors="coerce")
-
-    def _skip_step() -> pd.DataFrame:
-        row = work.sort_values(by="delta_embed", kind="mergesort").iloc[[0]].copy()
-        row["delta_embed"] = 0.0
-        return row
-
-    n_excluded, none_passed, pool = 0, False, work
-    if max_invalid_rate is not None:
-        pool, excluded = split_by_invalid_rate(work, max_invalid_rate)
-        n_excluded, none_passed = len(excluded), pool.empty
-    if none_passed or (pool[primary] == 0.0).all():
-        rows = _skip_step()
+    if (work[primary] == 0.0).all():
+        rows = work.sort_values(by="delta_embed", kind="mergesort").iloc[[0]].copy()
+        rows["delta_embed"] = 0.0
     else:
-        rows = pool.sort_values(by=[primary, "delta_embed"], ascending=[False, True],
-                                kind="mergesort").iloc[[0]]
-    return Selection(rows=rows, rank_column=primary, max_invalid_rate=max_invalid_rate,
-                     n_candidates=len(work), n_excluded=n_excluded, none_passed=none_passed)
+        work[_INVALID_KEY] = invalid_rate(work)
+        rows = work.sort_values(by=[primary, _INVALID_KEY, "delta_embed"],
+                                ascending=[False, True, True],
+                                kind="mergesort").iloc[[0]].drop(columns=[_INVALID_KEY])
+    return Selection(rows=rows, rank_column=primary, n_candidates=len(work))
 
 
 __all__ = [
-    "HARMONIC", "HARMONIC_ALPACA", "TIEBREAK_COLS", "INVALID_RATE_COLS",
+    "HARMONIC", "HARMONIC_ALPACA", "TIEBREAK_COLS", "INVALID_RATE_COLS", "TIE_BREAK",
     "SelectionError", "Selection",
-    "rank_column", "require_filled", "topk",
-    "split_by_invalid_rate", "select", "select_embed_delta",
+    "rank_column", "require_filled", "invalid_rate", "topk", "select", "select_embed_delta",
 ]
