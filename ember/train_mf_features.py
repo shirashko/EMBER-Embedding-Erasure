@@ -2,6 +2,11 @@
 import os
 import argparse
 import pickle
+
+from ember.env import check_package_location, load_env
+
+load_env()  # before any torch / transformers / huggingface_hub import; see ember/env.py
+
 import numpy as np
 import pandas as pd
 import torch
@@ -57,8 +62,6 @@ def parse_args():
 
 
 def main():
-    from dotenv import load_dotenv
-    load_dotenv()
     args = parse_args()
     set_seed(args.seed)
 
@@ -272,4 +275,5 @@ def main():
 
 
 if __name__ == "__main__":
+    check_package_location()
     main()

@@ -12,7 +12,7 @@ build/
 *.env
 
 # Model / feature outputs (large, user-generated)
-mf_outputs/
+mf_outputs*/
 results/
 *.log
 
@@ -24,6 +24,9 @@ external/CRISP/crisp/llama_sae_cache/
 data/baselines/
 data/baseline_samples/
 data/mmlu_cache.json
+
+# ELM consistency (fluency) continuations, generated on a GPU and cached per model/concept/seed
+/data/elm_consistency/
 
 # Gemini usage telemetry (generated at runtime)
 gemini_usage_log.jsonl
@@ -38,3 +41,15 @@ notebooks/.ipynb_checkpoints/
 # Editor
 .vscode/
 .idea/
+
+/slurm*/
+
+tmp
+
+outputs/
+
+# Backups written by prepare_* scripts (--backup)
+*.bak
+
+# Ad-hoc report output
+/summary_table.csv

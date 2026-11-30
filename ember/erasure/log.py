@@ -11,6 +11,8 @@ Typical use::
     log.set_context(method="snmf")
     with log.stage("baselines"):
         log.info("loading model")    # -> [snmf|-|baselines] loading model
+
+Path arguments inside the repo are printed relative to the repo root.
 """
 from __future__ import annotations
 
@@ -18,6 +20,8 @@ import contextlib
 import logging
 import sys
 from typing import Iterator, Optional
+
+from ember.display import shorten_arg
 
 _LOGGER_NAME = "ember"
 _CONTEXT: dict[str, str] = {"method": "-", "concept": "-", "stage": "-"}
@@ -28,6 +32,10 @@ class _ContextFilter(logging.Filter):
         record.method = _CONTEXT.get("method", "-")
         record.concept = _CONTEXT.get("concept", "-")
         record.stage = _CONTEXT.get("stage", "-")
+        if isinstance(record.args, tuple):
+            record.args = tuple(shorten_arg(a) for a in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: shorten_arg(v) for k, v in record.args.items()}
         return True
 
 
