@@ -436,6 +436,20 @@ def update_survival(peft_model: Any, target_dtype: torch.dtype) -> Dict[str, flo
             "changed_median": float(torch.tensor(changed).median())}
 
 
+def epoch_logger(n_epochs: int, clock=time.monotonic):
+    """``train_elm_lora``'s ``on_epoch_end``: one log line per epoch with the loss terms and time."""
+    start = clock()
+
+    def on_epoch_end(epoch: int, losses: Dict[str, float]) -> None:
+        elapsed = clock() - start
+        left = elapsed / epoch * (n_epochs - epoch)
+        log.info("ELM: epoch %d/%d  erase %.4f  retain %.4f  fluency %.4f  elapsed %.1f min "
+                 "(~%.1f min left)", epoch, n_epochs, losses["erase"], losses["retain"],
+                 losses["consistence"], elapsed / 60, left / 60)
+
+    return on_epoch_end
+
+
 class ELMMethod(Method):
     """ELM: self-classifier-guided LoRA unlearning (HF, fine-tuning)."""
 
@@ -553,7 +567,8 @@ class ELMMethod(Method):
         torch.manual_seed(int(common.seed))
         with torch.enable_grad():
             losses = core.train_elm_lora(peft_model, tokenizer, self._forget, self._retain,
-                                         desc, tcfg, consistency_data=consistency)
+                                         desc, tcfg, consistency_data=consistency,
+                                         on_epoch_end=epoch_logger(epochs))
         log.info("ELM: mean losses %s", {k: round(v, 4) for k, v in losses.items()})
         return {"num_epochs": epochs, "loss_erase": losses["erase"],
                 "loss_retain": losses["retain"], "loss_consistence": losses["consistence"]}

@@ -132,5 +132,43 @@ class FluencyCacheTest(unittest.TestCase):
         self.assertEqual(out["suppress_token_ids"], [7, 8])
 
 
+class EpochLogTest(unittest.TestCase):
+    def test_log_line(self):
+        t = iter([0.0, 120.0, 240.0])
+        on_epoch_end = elm.epoch_logger(10, clock=lambda: next(t))
+        with self.assertLogs("ember", "INFO") as cm:
+            on_epoch_end(1, {"erase": 2.5, "retain": 0.25, "consistence": 1.0})
+            on_epoch_end(2, {"erase": 2.0, "retain": 0.2, "consistence": 0.9})
+        self.assertIn("epoch 1/10  erase 2.5000  retain 0.2500  fluency 1.0000  "
+                      "elapsed 2.0 min (~18.0 min left)", cm.output[0])
+        self.assertIn("epoch 2/10", cm.output[1])
+
+    def test_train_loop_calls_it_once_per_epoch(self):
+        import torch
+        from unittest import mock
+        from ember import external
+        core = external.elm_core()
+        model = torch.nn.Linear(1, 1)
+        step = iter(range(1000))
+
+        def loss(*a, **k):      # erase term = 0, 1, 2, ... in call order
+            return model.weight.sum() * 0 + float(next(step))
+        const = lambda value: (lambda *a, **k: model.weight.sum() * 0 + value)  # noqa: E731
+        calls = []
+        with mock.patch.object(core, "erase_loss", loss), \
+             mock.patch.object(core, "retain_loss", const(0.5)), \
+             mock.patch.object(core, "consistency_loss", const(0.25)):
+            out = core.train_elm_lora(
+                model, None, ["a", "b", "c", "d"], ["r"], "Golf",
+                core.ELMTrainConfig(num_epochs=3, grad_accumulation_steps=4),
+                consistency_data=[{"prompt": "p", "consistence_prompt": "c"}],
+                on_epoch_end=lambda e, l: calls.append((e, l)))
+        self.assertEqual([e for e, _ in calls], [1, 2, 3])
+        self.assertEqual([l["erase"] for _, l in calls], [1.5, 5.5, 9.5])   # means of 0-3, 4-7, 8-11
+        self.assertEqual({l["retain"] for _, l in calls}, {0.5})
+        self.assertEqual({l["consistence"] for _, l in calls}, {0.25})
+        self.assertAlmostEqual(out["erase"], 5.5)
+
+
 if __name__ == "__main__":
     unittest.main()
