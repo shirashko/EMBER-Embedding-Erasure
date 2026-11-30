@@ -7,8 +7,9 @@ decisions in one place.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict
+from typing import Any, Dict, FrozenSet, List, Tuple
 
+from ember import local_datasets
 from ember.erasure import selection
 
 ALPACA_BATCH_SIZE_DEFAULT = 50
@@ -28,6 +29,9 @@ class EvalPolicy:
     max_qa_acc: float
     # Save the raw MC generations of the final test and post-relearning eval.
     save_generations: bool = True
+    # The run's concepts that have no open-ended questions (WMDP); they skip
+    # the open-QA pass even with the judge on.
+    no_open_qa: FrozenSet[str] = frozenset()
 
     @classmethod
     def from_config(cls, cfg: Any) -> "EvalPolicy":
@@ -39,6 +43,8 @@ class EvalPolicy:
             min_mmlu=float(cfg.eval.min_mmlu),
             max_qa_acc=float(cfg.eval.max_qa_acc),
             save_generations=bool(cfg.eval.save_generations),
+            no_open_qa=frozenset(c for c in (cfg.concepts or [])
+                                 if c not in local_datasets.open_qa_concepts()),
         )
 
     @property
@@ -50,6 +56,15 @@ class EvalPolicy:
     def final_test_modes(self) -> tuple:
         """Final-test passes. Open-QA answers need the judge, so no open pass without it."""
         return ("test_mc", "test_open") if self.use_llm_judge else ("test_mc",)
+
+    def final_test_modes_for(self, concept: str) -> Tuple[str, ...]:
+        """Final-test passes for one concept: no open pass if it has no open questions."""
+        return tuple(m for m in self.final_test_modes
+                     if not (m == "test_open" and concept in self.no_open_qa))
+
+    def concepts_for_mode(self, mode: str, concepts: List[str]) -> List[str]:
+        """The concepts that ``mode`` evaluates (its baseline's required concepts)."""
+        return [c for c in concepts if mode != "test_open" or c not in self.no_open_qa]
 
     @property
     def validate_rank_column(self) -> str:

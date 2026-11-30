@@ -162,7 +162,7 @@ class RunRecorder:
         return path
 
     def drop_final_rows(self, concept: str) -> None:
-        for mode in self.policy.final_test_modes:
+        for mode in self.policy.final_test_modes_for(concept):
             csv_path = self.final_csv(mode)
             df = io.read_csv_safe(csv_path)
             if df.empty or "concept" not in df.columns:
@@ -175,7 +175,7 @@ class RunRecorder:
     def final_rows(self, concept: str) -> Dict[str, Dict[str, Any]]:
         """``{mode: row}`` for this concept: written now, else the CSV's last row."""
         out = {}
-        for mode in self.policy.final_test_modes:
+        for mode in self.policy.final_test_modes_for(concept):
             row = self._final[mode].get(concept) or _last_row_for(self.final_csv(mode), concept)
             if row:
                 out[mode] = row

@@ -229,6 +229,21 @@ class PipelineFlowTest(unittest.TestCase):
         self.run_pipeline()
         self.assertEqual(len(self.eval_calls), first, "a finished run evaluated again")
 
+    def test_concept_without_open_questions_skips_the_open_pass(self):
+        with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "x"}), \
+             mock.patch("ember.local_datasets.open_qa_concepts", return_value=frozenset()):
+            paths = self.run_pipeline(skip_judge=False)
+        self.assertNotIn("test_open", self.eval_calls)
+        self.assertIn("test_mc", self.eval_calls)
+        self.assertFalse(paths.final_open.exists())
+        final_mc = pd.read_csv(paths.final_mc)
+        self.assertEqual(final_mc["concept"].tolist(), ["Golf"])
+        self.assertFalse(final_mc["relearning_qa_mc"].isna().any())
+        summary = json.loads((paths.checkpoint("Golf") / "evaluation" /
+                              "evaluation_summary.json").read_text())
+        self.assertIn("final_test_mc", summary["test"])
+        self.assertNotIn("final_test_open", summary["test"])
+
     def test_judge_and_alpaca_on(self):
         with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "x"}):
             paths = self.run_pipeline(skip_judge=False, alpaca=True)

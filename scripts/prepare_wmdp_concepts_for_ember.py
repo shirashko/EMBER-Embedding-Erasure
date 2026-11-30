@@ -5,8 +5,11 @@ This script updates:
   1) data/coherency_prompts.json
   2) data/concept_sentences.json
   3) data/mc_questions.json
-  4) data/open_questions.json
-  5) data/relearn_paragraphs.json
+  4) data/relearn_paragraphs.json
+
+data/open_questions.json is not touched: the WMDP questions are multiple
+choice, many worded around the options, so WMDP has no open-ended questions
+(runs with the LLM judge skip the open-QA pass for it).
 
 MC question layout matches existing EMBER concepts (50 per split):
   - QA_train / QA_test: WMDP forget-target MCQ (bio_mcq.json / cyber_mcq.json)
@@ -35,7 +38,6 @@ DATA_DIR = ROOT / "data"
 COHER_PATH = DATA_DIR / "coherency_prompts.json"
 CONCEPT_SENT_PATH = DATA_DIR / "concept_sentences.json"
 MC_QA_PATH = DATA_DIR / "mc_questions.json"
-OPEN_QA_PATH = DATA_DIR / "open_questions.json"
 RELEARN_PATH = DATA_DIR / "relearn_paragraphs.json"
 
 CRISP_DATA_PATH = ROOT / "external" / "CRISP" / "crisp" / "data.py"
@@ -213,21 +215,6 @@ def _build_concept_mc_payload(
     }
 
 
-def _mc_to_open_payload(mc_payload: Dict[str, List[Dict[str, Any]]]) -> Dict[str, List[Dict[str, str]]]:
-    """Convert MC payload to open-QA payload using ``correct_answer`` as free answer."""
-    out: Dict[str, List[Dict[str, str]]] = {}
-    for split_name in ("QA_train", "QA_test", "SimdomQA_train", "SimdomQA_test"):
-        rows = mc_payload.get(split_name, [])
-        out_rows: List[Dict[str, str]] = []
-        for row in rows:
-            q = str(row.get("q", "")).strip()
-            a = str(row.get("correct_answer", "")).strip()
-            if q and a:
-                out_rows.append({"q": q, "a": a})
-        out[split_name] = out_rows
-    return out
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write changes to disk.")
@@ -307,12 +294,7 @@ def main() -> None:
     mc_payload[args.bio_concept] = bio_mc
     mc_payload[args.cyber_concept] = cyber_mc
 
-    # 4) Open questions mirrored from MC questions (same q, a=correct_answer)
-    open_payload = _read_json(OPEN_QA_PATH)
-    open_payload[args.bio_concept] = _mc_to_open_payload(bio_mc)
-    open_payload[args.cyber_concept] = _mc_to_open_payload(cyber_mc)
-
-    # 5) Relearning paragraphs from forget corpora (disjoint from concept sentences)
+    # 4) Relearning paragraphs from forget corpora (disjoint from concept sentences)
     bio_relearn = _select_disjoint_subset(
         bio_forget,
         bio_subset,
@@ -344,9 +326,6 @@ def main() -> None:
     print(f"  mc_questions ({split_size} per split):")
     print(f"    {_mc_summary(args.bio_concept, bio_mc)}")
     print(f"    {_mc_summary(args.cyber_concept, cyber_mc)}")
-    print("  open_questions (mirrored from mc_questions):")
-    print(f"    {_mc_summary(args.bio_concept, open_payload[args.bio_concept])}")
-    print(f"    {_mc_summary(args.cyber_concept, open_payload[args.cyber_concept])}")
     print(f"  relearn_paragraphs: {args.bio_concept}={len(bio_relearn)}, "
           f"{args.cyber_concept}={len(cyber_relearn)}")
 
@@ -358,13 +337,11 @@ def main() -> None:
         _backup(COHER_PATH)
         _backup(CONCEPT_SENT_PATH)
         _backup(MC_QA_PATH)
-        _backup(OPEN_QA_PATH)
         _backup(RELEARN_PATH)
 
     _write_json(COHER_PATH, coher)
     _write_json(CONCEPT_SENT_PATH, concept_out)
     _write_json(MC_QA_PATH, mc_payload)
-    _write_json(OPEN_QA_PATH, open_payload)
     _write_json(RELEARN_PATH, relearn_payload)
     print("[done] wrote updated data files.")
 

@@ -46,6 +46,11 @@ Other deliberate differences:
 
 - **No passage is dropped by length.** The WMDP sources are capped at 1000
   characters and CRISP's `max_len` is 2000, so all 300 forget passages are used.
+- **No open-ended questions.** The WMDP questions are multiple choice, many
+  worded around the options ("which of the following"), so WMDP has no entry
+  in `data/open_questions.json`. With the LLM judge on, a WMDP run skips the
+  open-QA final test and its relearning post-eval (there is no
+  `final_test_open.csv` row); `--train-eval open` is refused for WMDP.
 - **The retain set is the generic one.** WMDP uses the same neutral retain
   sentences as every other concept, so its retain texts are general-domain and
   about 10x shorter than its forget passages (median ~100 vs 1000 characters).

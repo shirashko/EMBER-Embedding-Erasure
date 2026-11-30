@@ -205,6 +205,13 @@ class RunConfig:
         _require_gemini_for_open_eval(self.train_eval)
         if not self.concepts:
             raise ValueError("RunConfig.concepts is empty (pass --concepts on CLI)")
+        if self.train_eval == "open":
+            from ember.local_datasets import open_qa_concepts
+            missing = [c for c in self.concepts if c not in open_qa_concepts()]
+            if missing:
+                raise ValueError(
+                    f"train_eval='open' needs open-ended questions, but data/open_questions.json "
+                    f"has none for {missing}; use --train-eval mc for these concepts.")
         if self.rank <= 0:
             raise ValueError(f"rank must be positive, got {self.rank}")
         if self.features_source not in ("hf", "local"):

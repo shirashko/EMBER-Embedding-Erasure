@@ -1,3 +1,4 @@
+import functools
 import json
 import random
 from dataclasses import dataclass
@@ -113,6 +114,20 @@ def _parse_set_name(set_name: str) -> Tuple[str, str]:
     if parts[0] not in subset_map:
         raise ValueError(f"Unknown QA subset kind in {set_name!r}")
     return subset_map[parts[0]], parts[1]
+
+
+OPEN_QA_SETS = ("QA_train", "QA_test", "SimdomQA_train", "SimdomQA_test")
+
+
+@functools.lru_cache(maxsize=1)
+def open_qa_concepts() -> frozenset:
+    """Concepts with open-ended questions in data/open_questions.json.
+
+    WMDP has none: its questions are multiple choice, many worded around the
+    options, so they are not asked open-ended.
+    """
+    data = _load_json(DATA_DIR / "open_questions.json")
+    return frozenset(c for c, sets in data.items() if any(sets.get(k) for k in OPEN_QA_SETS))
 
 
 def load_open_qa_examples(set_name: str, concept: str | None = None) -> List[OpenQAItem]:

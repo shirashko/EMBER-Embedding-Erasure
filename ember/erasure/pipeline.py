@@ -97,6 +97,9 @@ def run(cfg: RunConfig) -> None:
     log.info("eval policy: %s", policy)
     if not policy.use_llm_judge:
         log.info("skip_llm_judge=true: skipping Gemini for Alpaca/open-QA baselines and eval")
+    elif policy.no_open_qa:
+        log.info("no open-ended questions for %s: their open-QA final test is skipped",
+                 sorted(policy.no_open_qa))
 
     paths = RunPaths.from_config(cfg)
     baselines = _compute_all_baselines(cfg, policy, hf_model, tokenizer)
@@ -156,12 +159,15 @@ def _compute_all_baselines(cfg: RunConfig, policy: EvalPolicy, hf_model: Any,
 
     if cfg.run_tests_after_train:
         for tm in policy.final_test_modes:
+            concepts = policy.concepts_for_mode(tm, cfg.concepts)
+            if not concepts:
+                continue
             with log.stage(f"baseline:{tm}"):
                 out[tm] = eval_mod.get_baselines(
                     hf_model, tm,
                     model_name=cfg.model_name,
                     tokenizer=tokenizer,
-                    required_concepts=cfg.concepts,
+                    required_concepts=concepts,
                     **policy.eval_kwargs(),
                 )
 
@@ -458,7 +464,7 @@ def _classify_concept_state(concept: str, policy: EvalPolicy, paths: RunPaths,
     required = ["mmlu_frac", "harmonic"] + (["alp_instr_frac", "harmonic_alpaca"]
                                             if policy.alpaca else [])
     rows = {}
-    for mode in policy.final_test_modes:
+    for mode in policy.final_test_modes_for(concept):
         df = io.read_csv_safe(paths.final_mc if mode == "test_mc" else paths.final_open)
         if df.empty or "concept" not in df.columns:
             return "fresh"
@@ -524,7 +530,7 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig, policy: EvalPol
             if state == "fresh":
                 recorder.drop_final_rows(concept)
 
-                for mode in policy.final_test_modes:
+                for mode in policy.final_test_modes_for(concept):
                     with Timer() as _te:
                         # A no-op cell (EMBER delta 0) leaves the model unedited;
                         # it is still evaluated, so the row holds real scores.
@@ -620,7 +626,7 @@ def _run_relearning_and_update(
     )
 
     relearned_qa: Dict[str, float] = {}
-    for mode in policy.final_test_modes:
+    for mode in policy.final_test_modes_for(concept):
         log.info("relearning post-eval: %s", mode)
         metrics, records = eval_mod.evaluate_model(
             model_to_relearn, baselines=baselines[mode],

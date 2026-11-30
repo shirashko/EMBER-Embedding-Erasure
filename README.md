@@ -119,8 +119,9 @@ neither.
    python scripts/prepare_wmdp_mcq.py --domain all
    ```
 4. **EMBER concepts** (adds `wmdp-bio` and `wmdp-cyber` to `data/concept_sentences.json`,
-   `mc_questions.json`, `open_questions.json`, `relearn_paragraphs.json` and
-   `coherency_prompts.json`; `--backup` keeps `.bak` copies):
+   `mc_questions.json`, `relearn_paragraphs.json` and `coherency_prompts.json`;
+   `--backup` keeps `.bak` copies). WMDP gets no open-ended questions: with the LLM
+   judge on, its open-QA final test is skipped, and `--train-eval open` is refused.
    ```bash
    python scripts/prepare_wmdp_concepts_for_ember.py --apply --backup
    ```
