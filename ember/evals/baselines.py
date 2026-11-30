@@ -10,9 +10,16 @@ JSON files keyed by:
 Set names: ``qa_train_mc``, ``qa_train_open``, ``qa_test_mc``,
 ``qa_test_open``, ``simdom_*`` (same axes), ``mmlu_train``,
 ``mmlu_test``, ``alpaca_train``, ``alpaca_test``.
+
+Each cached file records ``meta.question_fingerprint``, a hash of the questions
+the set covered (every concept's items, or the MMLU / Alpaca indices). A cached
+baseline whose fingerprint is missing or differs from the current data is
+recomputed, so editing a data file never leaves a stale baseline behind.
 """
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -21,6 +28,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from ember.local_datasets import (
+    load_alpaca_indices,
     load_mc_qa_items,
     load_mmlu_indices,
     load_open_qa_examples,
@@ -61,6 +69,19 @@ def _save_sample(set_name: str, model_safe: str,
     out_path.write_text(json.dumps(sampled, ensure_ascii=False, indent=2),
                         encoding="utf-8")
     print(f"[baseline] saved {k} sampled examples to {short_path(out_path)}")
+
+
+def question_fingerprint(set_name: str) -> str:
+    """SHA-256 of the questions ``set_name`` covers; any change to them changes it."""
+    if set_name.startswith(("mmlu_", "alpaca_")):
+        kind, split = set_name.split("_", 1)
+        payload: Any = (load_mmlu_indices if kind == "mmlu" else load_alpaca_indices)(split)
+    else:
+        kind, split, mode = set_name.split("_")
+        loader = load_open_qa_examples if mode == "open" else load_mc_qa_items
+        payload = sorted(json.dumps(dataclasses.asdict(item), sort_keys=True, ensure_ascii=False)
+                         for item in loader(f"{kind}_{split}"))
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def _uses_llm_judge(set_name: str) -> bool:
@@ -126,6 +147,7 @@ def compute_or_read_baseline(
     model_dir.mkdir(parents=True, exist_ok=True)
 
     baseline_path = model_dir / f"baseline_{set_name}.json"
+    fingerprint = question_fingerprint(set_name)
 
     if baseline_path.exists():
         data = json.loads(baseline_path.read_text(encoding="utf-8"))
@@ -133,15 +155,20 @@ def compute_or_read_baseline(
         if required_concepts and "per_concept" in data.get("meta", {}):
             existing = set(data["meta"]["per_concept"].keys())
             missing = set(required_concepts) - existing
-        if not missing:
+        stale = data.get("meta", {}).get("question_fingerprint") != fingerprint
+        if stale:
+            print(f"[baseline] {set_name}: the questions changed since this baseline was "
+                  f"computed (fingerprint mismatch); recomputing...")
+        elif not missing:
             return BaselineResult(
                 set_name=data["set_name"],
                 n_questions=data["n_questions"],
                 metrics=data["metrics"],
                 meta=data.get("meta", {}),
             )
-        print(f"[baseline] missing concepts {sorted(missing)} in {set_name}; "
-              f"recomputing baseline...")
+        else:
+            print(f"[baseline] missing concepts {sorted(missing)} in {set_name}; "
+                  f"recomputing baseline...")
 
     if skip_llm_judge and _uses_llm_judge(set_name):
         if set_name.startswith("alpaca_"):
@@ -164,6 +191,7 @@ def compute_or_read_baseline(
         metrics, meta, records_for_sample, correct_ids = _compute_qa_baseline(tm, set_name)
 
     meta.setdefault("model_name", model_name)
+    meta["question_fingerprint"] = fingerprint
     _save_sample(set_name, model_safe, records_for_sample, fraction=sample_fraction)
 
     data = {
