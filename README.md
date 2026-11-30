@@ -113,15 +113,19 @@ neither.
    ```bash
    python scripts/prepare_wmdp_corpora.py --domain all --seed 42
    ```
-3. **Multiple-choice files** (WMDP test questions plus the MMLU biology or
-   computer-science sets, written to `data/wmdp/<domain>/*_mcq.json`):
+3. **Multiple-choice files** (all WMDP questions plus the MMLU subjects the WMDP paper
+   uses for retention: college biology and virology, college computer science and
+   computer security; written to `data/wmdp/<domain>/*_mcq.json`):
    ```bash
    python scripts/prepare_wmdp_mcq.py --domain all
    ```
 4. **EMBER concepts** (adds `wmdp-bio` and `wmdp-cyber` to `data/concept_sentences.json`,
    `mc_questions.json`, `relearn_paragraphs.json` and `coherency_prompts.json`;
-   `--backup` keeps `.bak` copies). WMDP gets no open-ended questions: with the LLM
-   judge on, its open-QA final test is skipped, and `--train-eval open` is refused.
+   `--backup` keeps `.bak` copies). The QA and similar-domain sets each get 50
+   validation questions (fixed seed) and all the rest as test questions (see
+   [docs/EVALUATION_NOTES.md](docs/EVALUATION_NOTES.md)). WMDP gets no open-ended
+   questions: with the LLM judge on, its open-QA final test is skipped, and
+   `--train-eval open` is refused.
    ```bash
    python scripts/prepare_wmdp_concepts_for_ember.py --apply --backup
    ```

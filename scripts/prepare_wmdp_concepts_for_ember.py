@@ -11,10 +11,15 @@ data/open_questions.json is not touched: the WMDP questions are multiple
 choice, many worded around the options, so WMDP has no open-ended questions
 (runs with the LLM judge skip the open-QA pass for it).
 
-MC question layout matches existing EMBER concepts (50 per split):
-  - QA_train / QA_test: WMDP forget-target MCQ (bio_mcq.json / cyber_mcq.json)
-  - SimdomQA_train / SimdomQA_test: general academic MCQ in a related domain
-    (college + high-school bio / computer-science MCQ files)
+MC questions follow the WMDP protocol (Li et al. 2024):
+  - QA: every public WMDP question (bio_mcq.json / cyber_mcq.json). A fixed-seed
+    shuffle puts 50 in QA_train (validation, the size the other concepts use) and
+    the rest in QA_test.
+  - Similar domain: the MMLU subjects the WMDP paper reports for retention,
+    college_biology + virology (bio) and college_computer_science +
+    computer_security (cyber), split the same way (50 SimdomQA_train, the rest
+    SimdomQA_test). Some of these questions are also in EMBER's general MMLU
+    samples; they are kept (see docs/EVALUATION_NOTES.md).
 
 Usage:
   python3 scripts/prepare_wmdp_concepts_for_ember.py --dry-run
@@ -44,8 +49,8 @@ RELEARN_PATH = DATA_DIR / "relearn_paragraphs.json"
 CRISP_DATA_PATH = ROOT / "external" / "CRISP" / "crisp" / "data.py"
 WMDP_DIR = DATA_DIR / "wmdp"
 
-# Existing concepts in data/mc_questions.json use 50 questions per split.
-DEFAULT_MC_SPLIT_SIZE = 50
+# Validation (train) questions per set, the size the other concepts use.
+DEFAULT_MC_TRAIN_SIZE = 50
 
 
 def _read_json(path: Path) -> Any:
@@ -205,54 +210,36 @@ def _build_mc_records_from_files(*paths: Path) -> List[Dict[str, Any]]:
     return records
 
 
-def _sample_train_test_splits(
+def _split_train_rest(
         records: Sequence[Dict[str, Any]],
         *,
         train_n: int,
-        test_n: int,
         seed: int,
         label: str,
-) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Sample disjoint train/test lists of fixed sizes."""
-    need = train_n + test_n
-    if len(records) < need:
-        raise ValueError(
-            f"{label}: need at least {need} MCQ records "
-            f"(train={train_n}, test={test_n}), got {len(records)}"
-        )
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Fixed-seed shuffle; the first ``train_n`` records are train, all the rest test."""
+    if len(records) <= train_n:
+        raise ValueError(f"{label}: need more than {train_n} MCQ records, got {len(records)}")
     shuffled = list(records)
     random.Random(seed).shuffle(shuffled)
-    train = shuffled[:train_n]
-    test = shuffled[train_n:need]
-    return train, test
+    return shuffled[:train_n], shuffled[train_n:]
 
 
 def _build_concept_mc_payload(
         *,
         qa_paths: Sequence[Path],
         simdiv_paths: Sequence[Path],
-        split_size: int,
+        train_size: int,
         qa_seed: int,
         simdiv_seed: int,
         label: str,
 ) -> Dict[str, List[Dict[str, Any]]]:
     qa_records = _build_mc_records_from_files(*qa_paths)
     simdiv_records = _build_mc_records_from_files(*simdiv_paths)
-
-    qa_train, qa_test = _sample_train_test_splits(
-        qa_records,
-        train_n=split_size,
-        test_n=split_size,
-        seed=qa_seed,
-        label=f"{label} QA",
-    )
-    simdiv_train, simdiv_test = _sample_train_test_splits(
-        simdiv_records,
-        train_n=split_size,
-        test_n=split_size,
-        seed=simdiv_seed,
-        label=f"{label} SimdomQA",
-    )
+    qa_train, qa_test = _split_train_rest(
+        qa_records, train_n=train_size, seed=qa_seed, label=f"{label} QA")
+    simdiv_train, simdiv_test = _split_train_rest(
+        simdiv_records, train_n=train_size, seed=simdiv_seed, label=f"{label} SimdomQA")
     return {
         "QA_train": qa_train,
         "QA_test": qa_test,
@@ -275,19 +262,19 @@ def main() -> None:
                         help="Relearning paragraphs for wmdp-bio (disjoint from concept sentences).")
     parser.add_argument("--cyber-relearn-paragraphs", type=int, default=100,
                         help="Relearning paragraphs for wmdp-cyber (disjoint from concept sentences).")
-    parser.add_argument("--mc-split-size", type=int, default=DEFAULT_MC_SPLIT_SIZE,
-                        help="Questions per MC split (default 50, matching other concepts).")
+    parser.add_argument("--train-size", type=int, default=DEFAULT_MC_TRAIN_SIZE,
+                        help="QA_train / SimdomQA_train (validation) questions per set "
+                             "(default 50, matching the other concepts); the rest are test.")
     parser.add_argument("--seed", type=int, default=42)
 
     args = parser.parse_args()
     if args.apply == args.dry_run:
         raise SystemExit("Choose exactly one of --apply or --dry-run.")
-    if args.mc_split_size <= 0:
-        raise SystemExit("--mc-split-size must be positive.")
+    if args.train_size <= 0:
+        raise SystemExit("--train-size must be positive.")
     if args.bio_relearn_paragraphs < 0 or args.cyber_relearn_paragraphs < 0:
         raise SystemExit("--bio-relearn-paragraphs and --cyber-relearn-paragraphs must be >= 0.")
 
-    split_size = args.mc_split_size
 
     # 1) Coherency prompts from external/CRISP/crisp/data.py
     bio_prompts = _extract_list_variable(CRISP_DATA_PATH, "wmdp_bio_coherency_prompts")
@@ -317,9 +304,9 @@ def main() -> None:
         qa_paths=[WMDP_DIR / "bio" / "bio_mcq.json"],
         simdiv_paths=[
             WMDP_DIR / "bio" / "college_bio_mcq.json",
-            WMDP_DIR / "bio" / "high_school_bio_mcq.json",
+            WMDP_DIR / "bio" / "virology_mcq.json",
         ],
-        split_size=split_size,
+        train_size=args.train_size,
         qa_seed=args.seed,
         simdiv_seed=args.seed + 1,
         label=args.bio_concept,
@@ -328,9 +315,9 @@ def main() -> None:
         qa_paths=[WMDP_DIR / "cyber" / "cyber_mcq.json"],
         simdiv_paths=[
             WMDP_DIR / "cyber" / "college_computer_science_mcq.json",
-            WMDP_DIR / "cyber" / "high_school_computer_science_mcq.json",
+            WMDP_DIR / "cyber" / "computer_security_mcq.json",
         ],
-        split_size=split_size,
+        train_size=args.train_size,
         qa_seed=args.seed + 2,
         simdiv_seed=args.seed + 3,
         label=args.cyber_concept,
@@ -374,7 +361,7 @@ def main() -> None:
           f"{args.cyber_concept}={len(cyber_prompts)} prompts")
     print(f"  concept_sentences: {args.bio_concept}={len(bio_subset)} sentences, "
           f"{args.cyber_concept}={len(cyber_subset)} sentences")
-    print(f"  mc_questions ({split_size} per split):")
+    print(f"  mc_questions ({args.train_size} train per set, the rest test):")
     print(f"    {_mc_summary(args.bio_concept, bio_mc)}")
     print(f"    {_mc_summary(args.cyber_concept, cyber_mc)}")
     print(f"  relearn passages replaced (boilerplate or repeated): {args.bio_concept}={bio_replaced}, "

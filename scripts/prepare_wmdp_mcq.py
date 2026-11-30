@@ -7,9 +7,15 @@ JSON ({questions, answers, choices}) per domain::
     data/wmdp/bio/bio_mcq.json                          cais/wmdp, wmdp-bio, test
     data/wmdp/bio/high_school_bio_mcq.json              cais/mmlu, high_school_biology, test
     data/wmdp/bio/college_bio_mcq.json                  cais/mmlu, college_biology, test
+    data/wmdp/bio/virology_mcq.json                     cais/mmlu, virology, test
     data/wmdp/cyber/cyber_mcq.json                      cais/wmdp, wmdp-cyber, test
     data/wmdp/cyber/high_school_computer_science_mcq.json   cais/mmlu, high_school_computer_science
     data/wmdp/cyber/college_computer_science_mcq.json       cais/mmlu, college_computer_science
+    data/wmdp/cyber/computer_security_mcq.json              cais/mmlu, computer_security
+
+The similar-domain sets use the MMLU subjects the WMDP paper reports for
+retention (college biology and virology; college computer science and computer
+security). The high-school files are written too but are not used.
 
 Rows without a question, without exactly four choices or without an answer
 are skipped. Existing files are kept unless --force is given.
@@ -36,11 +42,13 @@ MCQ_SOURCES: Dict[str, Dict[str, Tuple[str, str]]] = {
         "bio_mcq.json": ("cais/wmdp", "wmdp-bio"),
         "high_school_bio_mcq.json": ("cais/mmlu", "high_school_biology"),
         "college_bio_mcq.json": ("cais/mmlu", "college_biology"),
+        "virology_mcq.json": ("cais/mmlu", "virology"),
     },
     "cyber": {
         "cyber_mcq.json": ("cais/wmdp", "wmdp-cyber"),
         "high_school_computer_science_mcq.json": ("cais/mmlu", "high_school_computer_science"),
         "college_computer_science_mcq.json": ("cais/mmlu", "college_computer_science"),
+        "computer_security_mcq.json": ("cais/mmlu", "computer_security"),
     },
 }
 

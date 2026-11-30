@@ -67,6 +67,33 @@ class MCQTest(unittest.TestCase):
         self.assertEqual(m.rows_to_crisp(rows), (["Q1"], [2], [["a", "b", "c", "d"]]))
 
 
+class WMDPQuestionsTest(unittest.TestCase):
+    """WMDP protocol: every public question; 50 validation per set, the rest test."""
+
+    SIZES = {"wmdp-bio": {"QA_train": 50, "QA_test": 1223, "SimdomQA_train": 50, "SimdomQA_test": 260},
+             "wmdp-cyber": {"QA_train": 50, "QA_test": 1937, "SimdomQA_train": 50, "SimdomQA_test": 150}}
+
+    def test_split_train_rest(self):
+        p = _load("prepare_wmdp_concepts_for_ember")
+        records = [{"q": str(i)} for i in range(10)]
+        train, test = p._split_train_rest(records, train_n=3, seed=1, label="x")
+        self.assertEqual((len(train), len(test)), (3, 7))
+        self.assertEqual(sorted(r["q"] for r in train + test), sorted(r["q"] for r in records))
+        self.assertEqual(train, p._split_train_rest(records, train_n=3, seed=1, label="x")[0])
+
+    def test_committed_sets(self):
+        mc = json.loads((ROOT / "data" / "mc_questions.json").read_text())
+        for concept, sizes in self.SIZES.items():
+            sets = mc[concept]
+            self.assertEqual({k: len(v) for k, v in sets.items()}, sizes, concept)
+            for kind in ("QA", "SimdomQA"):
+                train = [json.dumps(q, sort_keys=True) for q in sets[f"{kind}_train"]]
+                test = [json.dumps(q, sort_keys=True) for q in sets[f"{kind}_test"]]
+                self.assertFalse(set(train) & set(test), (concept, kind))
+            self.assertTrue(all(len(q["options"]) == 4 and q["correct_answer"] in q["options"]
+                                for v in sets.values() for q in v), concept)
+
+
 class RelearnPassagesTest(unittest.TestCase):
     def setUp(self):
         self.p = _load("prepare_wmdp_concepts_for_ember")

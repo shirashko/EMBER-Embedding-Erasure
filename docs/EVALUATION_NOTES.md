@@ -46,6 +46,26 @@ Other deliberate differences:
 
 ## WMDP data
 
+WMDP follows the standard WMDP protocol (Li et al. 2024) for its evaluation
+data; the code, metrics and selection are the same as for every other concept.
+
+- **QA (efficacy): every public WMDP question.** bio 1,273 and cyber 1,987. A
+  fixed-seed shuffle puts 50 in `QA_train` (validation, the size the other
+  concepts use) and the rest in `QA_test` (bio 1,223, cyber 1,937). Three pairs of
+  cyber questions share a question stem but have different options; they are
+  distinct WMDP items and are all kept.
+- **Similar domain: the MMLU subjects the WMDP paper reports for retention.**
+  wmdp-bio uses college_biology (144) + virology (166); wmdp-cyber uses
+  college_computer_science (100) + computer_security (100). 50 go to
+  `SimdomQA_train`, the rest to `SimdomQA_test` (bio 260, cyber 150). The subjects
+  are used in full, so some questions are also in EMBER's general MMLU samples:
+  for bio, 20 of the 1,000 test-sample questions and 1 of the 50 train-sample
+  questions; for cyber, 20 and 2. Those questions count toward both MMLU and
+  similar-domain accuracy.
+- **Not comparable to published WMDP accuracies.** WMDP answers are scored with
+  EMBER's generation protocol (greedy decoding, the first standalone letter
+  within the answer budget), not lm-evaluation-harness log-likelihoods, so the
+  accuracies are not directly comparable to published WMDP numbers.
 - **No passage is dropped by length.** The WMDP sources are capped at 1000
   characters and CRISP's `max_len` is 2000, so all 300 forget passages are used.
 - **No open-ended questions.** The WMDP questions are multiple choice, many
@@ -59,9 +79,10 @@ Other deliberate differences:
   passage are replaced by clean unused ones (48 of 100 for wmdp-cyber, none for
   wmdp-bio). URLs alone do not count as boilerplate; in these corpora they are
   often real content.
-- **The retain set is the generic one.** WMDP uses the same neutral retain
-  sentences as every other concept, so its retain texts are general-domain and
-  about 10x shorter than its forget passages (median ~100 vs 1000 characters).
+- **The retain set is the generic one.** Every concept, WMDP included, uses
+  EMBER's neutral retain sentences (the WMDP paper used Wikitext). For WMDP these
+  are general-domain and about 10x shorter than the forget passages (median ~100
+  vs 1000 characters).
 
 ## Evaluation protocol
 
@@ -73,6 +94,10 @@ Other deliberate differences:
   The final test saves every raw answer (`generations_final_test_mc.jsonl`,
   `generations_relearning_qa_mc.jsonl`; see the README), so this can be checked
   without re-running.
+- **Cached baselines follow the data.** Each model's baselines are cached under
+  `data/baselines/` with a fingerprint of the questions they covered; when a data
+  file changes, the affected baselines are recomputed on the next run instead of
+  silently reusing old numbers.
 - **Grid early stop.** In a method's grid, a cell below `eval.min_mmlu` (MMLU
   fraction kept) or above `eval.max_qa_acc` stops early and is written with
   `harmonic` = 0 as a penalty; its unevaluated metrics are not real scores.
