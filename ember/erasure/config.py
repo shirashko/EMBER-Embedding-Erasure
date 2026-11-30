@@ -66,7 +66,6 @@ class SNMFGridConfig:
     feature_source: str = "all"
     in_deltas: List[float] = field(default_factory=lambda: [1.0, 4.0, 7.0, 10.0])
     out_deltas: List[float] = field(default_factory=lambda: [1.0, 4.0, 7.0, 10.0])
-    dtype: str = "bf16"
 
 
 @dataclass
@@ -112,7 +111,6 @@ class PISCESGridConfig:
         0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1])
     values: List[float] = field(default_factory=lambda: [
         4.0, 7.0, 10.0, 13.0, 18.0, 21.0, 24.0, 30.0, 36.0, 42.0, 50.0, 60.0])
-    dtype: str = "bf16"
 
 
 @dataclass

@@ -14,6 +14,7 @@ Four stages per run:
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -228,6 +229,9 @@ def _resolve_ember_step(cfg: RunConfig, hf_model: Any, tokenizer: Any,
     with log.stage("ember_grid"):
         ember_method = methods_base.get("ember")
         sub_cfg = _override_concepts(cfg, missing)
+        # The EMBER method reads cfg.ember.deltas; the pre-step must search
+        # the deltas the config sets in ember_step, not the ember: defaults.
+        sub_cfg.ember = dataclasses.replace(cfg.ember, deltas=list(cfg.ember_step.deltas))
         _run_method_grid(
             ember_method, sub_cfg, hf_model, tokenizer, baselines,
             best_embed_map={c: 0.0 for c in missing},

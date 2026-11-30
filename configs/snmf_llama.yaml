@@ -23,7 +23,6 @@ snmf:
   feature_source: all
   in_deltas: [1.0, 4.0, 7.0, 10.0]
   out_deltas: [1.0, 4.0, 7.0, 10.0]
-  dtype: bf16
 
 eval:
   alpaca: true
