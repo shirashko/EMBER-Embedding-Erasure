@@ -64,6 +64,17 @@ def wmdp_run_rmu() -> Any:
     return run_rmu
 
 
+def elm_core() -> Any:
+    """ELM's training core (``trainscripts.elm_core`` in the erasing-llm fork).
+
+    Holds the expert / novice / redirect prompt templates, the ELM losses,
+    ``generate_consistency_data``, ``ELMTrainConfig`` and ``train_elm_lora``.
+    """
+    _use("ELM")
+    from external.ELM.trainscripts import elm_core as core  # type: ignore
+    return core
+
+
 def pisces_editor() -> Any:
     """The PISCES ``editor`` module (``Concept``, ``Feature``, ``unlearn_concept``)."""
     _use("PISCES")
@@ -71,4 +82,4 @@ def pisces_editor() -> Any:
     return editor
 
 
-__all__ = ["crisp", "crisp_sae_classes", "pisces_editor", "wmdp_run_rmu"]
+__all__ = ["crisp", "crisp_sae_classes", "elm_core", "pisces_editor", "wmdp_run_rmu"]

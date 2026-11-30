@@ -10,3 +10,6 @@
 [submodule "external/PISCES"]
 	path = external/PISCES
 	url = https://github.com/ClarSu/PISCES.git
+[submodule "external/ELM"]
+	path = external/ELM
+	url = https://github.com/shirashko/erasing-llm.git

@@ -15,6 +15,16 @@ class ExternalTest(unittest.TestCase):
                 with self.assertRaisesRegex(ImportError, "git submodule update --init external/CRISP"):
                     external.crisp()
 
+    def test_elm_core_imports(self):
+        core = external.elm_core()
+        for name in ("train_elm_lora", "ELMTrainConfig", "generate_consistency_data",
+                     "positive_prompt_templates", "negative_prompt_templates",
+                     "confused_prompt_templates"):
+            self.assertTrue(hasattr(core, name), name)
+        self.assertEqual(len(core.positive_prompt_templates), 10)
+        self.assertEqual(len(core.negative_prompt_templates), 10)
+        self.assertEqual(len(core.confused_prompt_templates), 20)
+
     def test_paths_added_once(self):
         import sys
         with mock.patch.object(sys, "path", list(sys.path)):

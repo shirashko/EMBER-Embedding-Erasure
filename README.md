@@ -31,7 +31,7 @@ pip install -e .
 cp .env.example .env   # then add your HF_TOKEN and GEMINI_API_KEY
 ```
 
-The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES). Code imports them only through `ember/external.py`, which raises an error naming the `git submodule update` command if one is missing.
+The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCES, ELM). Code imports them only through `ember/external.py`, which raises an error naming the `git submodule update` command if one is missing.
 `HF_TOKEN` is needed to download gated models (e.g. Llama-3.1-8B-Instruct);
 `GEMINI_API_KEY` is needed for feature interpretation and the Alpaca coherence judge
 (the erasure grids run without it). See `.env.example` for details. Check the key with
