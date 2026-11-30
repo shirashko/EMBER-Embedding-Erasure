@@ -83,8 +83,9 @@ if [[ -n "${HF_TOKEN:-}" ]]; then
     export HUGGING_FACE_HUB_TOKEN="${HUGGING_FACE_HUB_TOKEN:-$HF_TOKEN}"
 fi
 
-# Gemini judge: Vertex AI express uses GOOGLE_API_KEY. Keep one env var set so
-# google-genai does not warn on every Client() construction.
+# Gemini key: google-genai reads GOOGLE_API_KEY (Developer API by default, Vertex AI
+# express mode with EMBER_GEMINI_VERTEXAI=1). Keep one env var set so it does not
+# warn on every Client() construction.
 if [[ -n "${GOOGLE_API_KEY:-}" ]]; then
     export GOOGLE_API_KEY
     unset GEMINI_API_KEY

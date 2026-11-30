@@ -35,8 +35,9 @@ The vendored methods live in `external/` as submodules (snmf, CRISP, wmdp, PISCE
 `HF_TOKEN` is needed to download gated models (e.g. Llama-3.1-8B-Instruct);
 `GEMINI_API_KEY` is needed for feature interpretation and the Alpaca coherence judge
 (the erasure grids run without it). See `.env.example` for details. Check the key with
-`python -m ember.evals.gemini --check`. Gemini is called through Vertex AI express mode;
-set `EMBER_GEMINI_VERTEXAI=0` to use the Gemini Developer API instead.
+`python -m ember.evals.gemini --check`. Gemini is called through the Gemini Developer API,
+which takes an AI Studio key. With a Vertex AI express-mode key instead, set
+`EMBER_GEMINI_VERTEXAI=1`; each key type works only in its own mode.
 
 ## Concept features
 

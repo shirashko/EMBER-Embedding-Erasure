@@ -79,8 +79,9 @@ def normalize_model_name(model_name: str) -> str:
 def make_client() -> Any:
     """A google-genai client for the judge and the feature interpreter.
 
-    Vertex AI express mode (an API key with ``vertexai=True``) by default;
-    set ``EMBER_GEMINI_VERTEXAI=0`` to use the Gemini Developer API instead.
+    The Gemini Developer API (an AI Studio key) by default. Set
+    ``EMBER_GEMINI_VERTEXAI=1`` to use Vertex AI express mode instead (a Vertex AI
+    express-mode key). Each key type works only in its own mode.
     """
     if genai is None:
         raise RuntimeError(
@@ -90,7 +91,7 @@ def make_client() -> Any:
     key = api_key()
     if not key:
         raise RuntimeError("No Gemini API key found. Set one of " + " / ".join(API_KEY_VARS) + ".")
-    vertexai = os.getenv("EMBER_GEMINI_VERTEXAI", "1").strip().lower() not in ("0", "false", "no")
+    vertexai = os.getenv("EMBER_GEMINI_VERTEXAI", "0").strip().lower() in ("1", "true", "yes")
     return genai.Client(vertexai=vertexai, api_key=key)
 
 # ========================================================================== #
