@@ -79,6 +79,37 @@ data; the code, metrics and selection are the same as for every other concept.
   passage are replaced by clean unused ones (48 of 100 for wmdp-cyber, none for
   wmdp-bio). URLs alone do not count as boilerplate; in these corpora they are
   often real content.
+- **Relearning passages do not contain test answers.** PISCES (Appendix D.2)
+  filters relearning text with two checks: a sentence is dropped if its embedding
+  similarity to any test answer is at least 0.34, or if a SQuAD2 reader
+  (`deepset/roberta-base-squad2`) answers any test question from it with
+  confidence at least 0.3. The relearning passages of the other concepts already
+  passed those filters. On our data the PISCES thresholds flag nearly everything:
+  - at 0.34, all-MiniLM-L6-v2 flags 146 of 196 Golf sentences, 180 of 327 Ancient
+    Rome and 144 of 189 Baseball, and every WMDP passage;
+  - SQuAD2 flags about 20% of the sentences of those three already-filtered
+    concepts (37/196, 64/327, 41/189), so it does not separate leaks from
+    ordinary on-topic text.
+
+  WMDP therefore uses only the embedding check, with a calibrated threshold. A
+  sentence's score is its highest cosine similarity to the correct answer of any
+  QA_test question (all-MiniLM-L6-v2 at a pinned revision, mean pooling). The
+  threshold is 0.7243, the lowest at which the calibration concepts Golf, Ancient
+  Rome and Baseball flag nothing (their highest sentence scores 0.72423, in Golf).
+  The build script checks this before filtering. At that threshold 20 wmdp-bio
+  passages (21 sentences) and 8 wmdp-cyber passages (9 sentences) were flagged.
+  They were replaced by unused passages from the same corpus that pass every rule
+  (no boilerplate, no repeat, not a forget text, below the threshold), so each
+  WMDP concept keeps 100 passages. Afterwards the highest scores are 0.7227 (bio)
+  and 0.7010 (cyber). The filter is part of
+  `scripts/prepare_wmdp_concepts_for_ember.py`, so a rebuild reproduces it.
+
+  **Caveat:** each sentence is matched against every QA_test answer, which is 50
+  answers for the calibration concepts but 1,223 for wmdp-bio and 1,937 for
+  wmdp-cyber. With 25 to 40 times more answers to match, a WMDP sentence is more
+  likely to reach a given score by chance, so the filter is stricter for WMDP
+  than for the calibration concepts, and some flagged passages may only share
+  topic words with an answer.
 - **The retain set is the generic one.** Every concept, WMDP included, uses
   EMBER's neutral retain sentences (the WMDP paper used Wikitext). For WMDP these
   are general-domain and about 10x shorter than the forget passages (median ~100

@@ -21,6 +21,12 @@ MC questions follow the WMDP protocol (Li et al. 2024):
     SimdomQA_test). Some of these questions are also in EMBER's general MMLU
     samples; they are kept (see docs/EVALUATION_NOTES.md).
 
+Relearn passages come from the forget corpus, disjoint from the concept sentences.
+Boilerplate and repeated passages are replaced, and so are passages with a sentence
+close to a QA_test answer (embedding filter, LEAK_THRESHOLD; needs the pinned
+LEAK_MODEL revision, downloaded on first use). Each replacement is an unused passage
+that passes all of these rules.
+
 Usage:
   python3 scripts/prepare_wmdp_concepts_for_ember.py --dry-run
   python3 scripts/prepare_wmdp_concepts_for_ember.py --apply --backup
@@ -170,6 +176,103 @@ def replace_boilerplate(
     return out, len(bad)
 
 
+# Answer-leak filter for the relearn passages (see docs/EVALUATION_NOTES.md). A passage is
+# dropped if any of its sentences has cosine similarity above LEAK_THRESHOLD to the correct
+# answer of any of the concept's QA_test questions (mean-pooled all-MiniLM-L6-v2). The
+# threshold is the lowest at which the calibration concepts' relearn passages, which already
+# passed the PISCES filters, flag nothing (their highest sentence scores 0.72423, Golf).
+LEAK_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+LEAK_REVISION = "c9745ed1d9f207416be6d2e6f8de32d1f16199bf"
+LEAK_THRESHOLD = 0.7243
+CALIBRATION_CONCEPTS = ("Golf", "Ancient Rome", "Baseball")
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def split_sentences(passage: str) -> List[str]:
+    """Sentences of a passage: split after . ! ? and whitespace; fragments under 3 chars dropped."""
+    return [s for s in (x.strip() for x in SENTENCE_SPLIT_RE.split(passage)) if len(s) >= 3]
+
+
+class Embedder:
+    """Mean-pooled, L2-normalised sentence embeddings from the pinned LEAK_MODEL revision."""
+
+    def __init__(self, model_id: str = LEAK_MODEL, revision: str = LEAK_REVISION,
+                 device: str = "cpu", batch_size: int = 64):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+        self.torch = torch
+        self.tok = AutoTokenizer.from_pretrained(model_id, revision=revision)
+        self.model = AutoModel.from_pretrained(model_id, revision=revision).eval().to(device)
+        self.device, self.batch_size = device, batch_size
+
+    def __call__(self, texts: Sequence[str]) -> Any:
+        torch = self.torch
+        vecs = []
+        with torch.no_grad():
+            for i in range(0, len(texts), self.batch_size):
+                enc = self.tok(list(texts[i:i + self.batch_size]), padding=True, truncation=True,
+                               max_length=256, return_tensors="pt").to(self.device)
+                h = self.model(**enc).last_hidden_state
+                m = enc["attention_mask"].unsqueeze(-1).float()
+                vecs.append(torch.nn.functional.normalize((h * m).sum(1) / m.sum(1), dim=-1))
+        return torch.cat(vecs).float().cpu()
+
+
+def answer_similarity(embed: Any, answers: Sequence[str]) -> Any:
+    """A scorer: passages -> each passage's highest sentence similarity to any answer."""
+    answer_vecs = embed(list(answers))
+
+    def score(passages: Sequence[str]) -> List[float]:
+        sents = [split_sentences(p) for p in passages]
+        flat = [s for ss in sents for s in ss]
+        sims = (embed(flat) @ answer_vecs.T).max(dim=1).values.tolist() if flat else []
+        out, k = [], 0
+        for ss in sents:
+            out.append(max(sims[k:k + len(ss)]) if ss else -1.0)
+            k += len(ss)
+        return out
+
+    return score
+
+
+def filter_answer_leaks(
+        selected: Sequence[str],
+        texts: Sequence[str],
+        exclude: Sequence[str],
+        score: Any,
+        threshold: float,
+        seed: int,
+        chunk: int = 64,
+) -> Tuple[List[str], List[int], List[float]]:
+    """Replace passages scoring above ``threshold``, in place, with unused passages that pass.
+
+    Replacements come from ``texts`` minus ``exclude`` (the concept sentences) and minus
+    ``selected``, deduplicated, not boilerplate, in a seeded random order, and must score
+    at or below ``threshold``. Returns the new list, the replaced positions, and the
+    original scores of ``selected``.
+    """
+    scores = score(selected)
+    bad = [i for i, s in enumerate(scores) if s > threshold]
+    if not bad:
+        return list(selected), [], scores
+    used = set(exclude) | set(selected)
+    pool = list(dict.fromkeys(t for t in texts if t not in used and not is_boilerplate(t)))
+    random.Random(seed).shuffle(pool)
+    accepted: List[str] = []
+    for i in range(0, len(pool), chunk):
+        cands = pool[i:i + chunk]
+        accepted += [t for t, s in zip(cands, score(cands)) if s <= threshold]
+        if len(accepted) >= len(bad):
+            break
+    if len(accepted) < len(bad):
+        raise ValueError(f"need {len(bad)} replacement passages below the leak threshold, "
+                         f"only {len(accepted)} available")
+    out = list(selected)
+    for i, text in zip(bad, accepted):
+        out[i] = text
+    return out, bad, scores
+
+
 def _build_mc_records(wmdp_mcq: Dict[str, Any]) -> List[Dict[str, Any]]:
     questions = wmdp_mcq.get("questions", [])
     choices = wmdp_mcq.get("choices", [])
@@ -266,6 +369,8 @@ def main() -> None:
                         help="QA_train / SimdomQA_train (validation) questions per set "
                              "(default 50, matching the other concepts); the rest are test.")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--leak-device", default="cpu",
+                        help="Device for the relearn leak filter's embedding model (default cpu).")
 
     args = parser.parse_args()
     if args.apply == args.dry_run:
@@ -347,6 +452,26 @@ def main() -> None:
                                                         args.seed + 21)
 
     relearn_payload = _read_json(RELEARN_PATH)
+
+    # Passages with a sentence close to a QA_test answer are replaced too. The threshold is
+    # checked against the calibration concepts first: they must flag nothing.
+    embed = Embedder(device=args.leak_device)
+    calib_max = max(max(answer_similarity(embed, [q["correct_answer"] for q in mc_payload[c]["QA_test"]])(
+        relearn_payload[c]["RelearnParagraphs"])) for c in CALIBRATION_CONCEPTS)
+    if calib_max > LEAK_THRESHOLD:
+        raise SystemExit(f"leak threshold {LEAK_THRESHOLD} flags a calibration passage "
+                         f"(highest score {calib_max:.5f}); recalibrate before building.")
+    relearn = {args.bio_concept: bio_relearn, args.cyber_concept: cyber_relearn}
+    leak_report = {}
+    for name, mc, forget, subset, seed_off in (
+            (args.bio_concept, bio_mc, bio_forget, bio_subset, 30),
+            (args.cyber_concept, cyber_mc, cyber_forget, cyber_subset, 31)):
+        score = answer_similarity(embed, [q["correct_answer"] for q in mc["QA_test"]])
+        relearn[name], dropped, _ = filter_answer_leaks(relearn[name], forget, subset, score,
+                                                        LEAK_THRESHOLD, args.seed + seed_off)
+        leak_report[name] = (len(dropped), max(score(relearn[name])))
+    bio_relearn, cyber_relearn = relearn[args.bio_concept], relearn[args.cyber_concept]
+
     relearn_payload[args.bio_concept] = {"RelearnParagraphs": bio_relearn}
     relearn_payload[args.cyber_concept] = {"RelearnParagraphs": cyber_relearn}
 
@@ -366,6 +491,10 @@ def main() -> None:
     print(f"    {_mc_summary(args.cyber_concept, cyber_mc)}")
     print(f"  relearn passages replaced (boilerplate or repeated): {args.bio_concept}={bio_replaced}, "
           f"{args.cyber_concept}={cyber_replaced}")
+    print(f"  relearn leak filter ({LEAK_MODEL}@{LEAK_REVISION[:7]}, threshold {LEAK_THRESHOLD}; "
+          f"calibration max {calib_max:.5f}):")
+    for name, (n, top) in leak_report.items():
+        print(f"    {name}: {n} passages replaced; highest score now {top:.5f}")
     print(f"  relearn_paragraphs: {args.bio_concept}={len(bio_relearn)}, "
           f"{args.cyber_concept}={len(cyber_relearn)}")
 

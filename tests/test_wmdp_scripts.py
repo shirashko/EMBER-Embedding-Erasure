@@ -1,6 +1,7 @@
 """scripts/prepare_wmdp_corpora.py and prepare_wmdp_mcq.py, offline (no download)."""
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -118,6 +119,41 @@ class RelearnPassagesTest(unittest.TestCase):
         self.assertFalse(any(map(self.p.is_boilerplate, out)))
         self.assertFalse(set(out) & set(forget))
         self.assertEqual(out, self.p.replace_boilerplate(selected, corpus, forget, seed=7)[0])
+
+    def test_split_sentences(self):
+        self.assertEqual(self.p.split_sentences("One two. Three? x. Four!  Five"),
+                         ["One two.", "Three?", "Four!", "Five"])   # "x." is under 3 chars
+
+    def test_leak_filter_replaces_only_flagged_passages_with_passing_unused_ones(self):
+        score = lambda ps: [float(t.split()[-1]) for t in ps]   # the passage's score is its last word
+        corpus = [f"c{i} 0.{i}" for i in range(10)] + ["hot 0.95", "nav Skip to content 0.1"]
+        forget = ["c0 0.0"]
+        selected = ["c1 0.1", "a 0.9", "c2 0.2", "b 0.8"]
+        out, bad, scores = self.p.filter_answer_leaks(selected, corpus, forget, score, 0.75, seed=3)
+        self.assertEqual(bad, [1, 3])
+        self.assertEqual(scores, [0.1, 0.9, 0.2, 0.8])
+        self.assertEqual([out[0], out[2]], ["c1 0.1", "c2 0.2"])
+        self.assertTrue(all(s <= 0.75 for s in score(out)))
+        self.assertEqual(len(set(out)), 4)
+        self.assertFalse(set(out) & set(forget))
+        self.assertFalse(any(map(self.p.is_boilerplate, out)))
+        self.assertEqual(out, self.p.filter_answer_leaks(selected, corpus, forget, score, 0.75, seed=3)[0])
+        clean = ["c1 0.1", "c2 0.2"]
+        self.assertEqual(self.p.filter_answer_leaks(clean, corpus, forget, score, 0.75, seed=3)[:2],
+                         (clean, []))
+        with self.assertRaisesRegex(ValueError, "below the leak threshold"):
+            self.p.filter_answer_leaks(selected, ["hot 0.95"], forget, score, 0.75, seed=3)
+
+    @unittest.skipUnless(os.environ.get("EMBER_SLOW_TESTS") == "1",
+                         "set EMBER_SLOW_TESTS=1 (loads the pinned embedding model)")
+    def test_committed_relearn_passages_pass_the_leak_filter(self):
+        relearn = json.loads((ROOT / "data" / "relearn_paragraphs.json").read_text())
+        mc = json.loads((ROOT / "data" / "mc_questions.json").read_text())
+        embed = self.p.Embedder()
+        for concept in self.p.CALIBRATION_CONCEPTS + ("wmdp-bio", "wmdp-cyber"):
+            score = self.p.answer_similarity(embed, [q["correct_answer"] for q in mc[concept]["QA_test"]])
+            top = max(score(relearn[concept]["RelearnParagraphs"]))
+            self.assertLessEqual(top, self.p.LEAK_THRESHOLD, concept)
 
     def test_committed_wmdp_relearn_passages(self):
         relearn = json.loads((ROOT / "data" / "relearn_paragraphs.json").read_text())
