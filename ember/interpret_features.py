@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import os
 import json
 import argparse
 import ast
@@ -9,13 +8,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import concurrent.futures
 
-import google.generativeai as gai
 import pandas as pd
 from tqdm import tqdm
+from google.genai import types  # type: ignore
 
+from ember.env import check_package_location, load_env
+from ember.evals.gemini import make_client, normalize_model_name
 from ember.timing import Timer
 from ember.utils import _safe_concept, _safe_model_name, update_timing
-
+from ember.display import short_path
 
 # -------------------- Prompts --------------------
 
@@ -52,7 +53,6 @@ Description: {desc}
 Answer:
 """
 
-
 # -------------------- Helpers --------------------
 
 def _atomic_write_csv(df: pd.DataFrame, path: Path) -> None:
@@ -60,7 +60,6 @@ def _atomic_write_csv(df: pd.DataFrame, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(tmp, index=False)
     tmp.replace(path)
-
 
 def _parse_list_cell(cell) -> List[str]:
     if cell is None or (isinstance(cell, float) and pd.isna(cell)): return []
@@ -77,7 +76,6 @@ def _parse_list_cell(cell) -> List[str]:
     if sep is None: return [s]
     return [t.strip().strip("'").strip('"') for t in s.split(sep) if t.strip()]
 
-
 def _load_existing_interpretations(path: Path) -> pd.DataFrame:
     if path.exists():
         try:
@@ -85,7 +83,6 @@ def _load_existing_interpretations(path: Path) -> pd.DataFrame:
         except Exception:
             pass
     return pd.DataFrame()
-
 
 def _existing_keys(df: pd.DataFrame) -> set:
     keys = set()
@@ -97,16 +94,13 @@ def _existing_keys(df: pd.DataFrame) -> set:
             continue
     return keys
 
-
 # -------------------- Gemini Client --------------------
 
 class SimpleGeminiClient:
-    def __init__(self, model_name: str = "models/gemini-2.5-flash-lite", max_retries: int = 3, sleep_seconds: float = 5.0):
-        api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_TOKEN") or os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise RuntimeError("No Gemini API key found. Set GOOGLE_API_KEY, GEMINI_API_TOKEN, or GEMINI_API_KEY.")
-        gai.configure(api_key=api_key)
-        self.model = gai.GenerativeModel(model_name)
+    def __init__(self, model_name: str = "gemini-2.5-flash-lite", max_retries: int = 3, sleep_seconds: float = 5.0):
+        self.client = make_client()
+        self.model_name = normalize_model_name(model_name)
+        self.gen_config = types.GenerateContentConfig(temperature=0.2, max_output_tokens=350)
         self.max_retries = max_retries
         self.sleep_seconds = sleep_seconds
 
@@ -114,11 +108,17 @@ class SimpleGeminiClient:
         last_err: Optional[Exception] = None
         for attempt in range(1, self.max_retries + 1):
             try:
-                resp = self.model.generate_content(prompt)
-                if not resp.candidates: raise RuntimeError("No candidates returned from Gemini.")
+                resp = self.client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                    config=self.gen_config,
+                )
                 text = getattr(resp, "text", None)
                 if not isinstance(text, str) or not text.strip():
-                    parts = getattr(getattr(resp.candidates[0], "content", None), "parts", None)
+                    candidates = getattr(resp, "candidates", None) or []
+                    if not candidates:
+                        raise RuntimeError("No candidates returned from Gemini.")
+                    parts = getattr(getattr(candidates[0], "content", None), "parts", None)
                     if parts:
                         text = "\n".join([getattr(p, "text", "") for p in parts if getattr(p, "text", "").strip()])
                 if not isinstance(text, str) or not text.strip(): raise RuntimeError("Gemini returned empty text.")
@@ -128,7 +128,6 @@ class SimpleGeminiClient:
                 print(f"[Gemini] error {e}, attempt {attempt}/{self.max_retries}")
                 if attempt < self.max_retries: time.sleep(self.sleep_seconds)
         raise RuntimeError(f"Gemini failed after {self.max_retries} attempts: {last_err}")
-
 
 # -------------------- Interpretation Logic --------------------
 
@@ -148,7 +147,6 @@ def get_description(client: SimpleGeminiClient, tokens: List[str]) -> str:
         pass
     return s
 
-
 def classify_membership_with_desc(client: SimpleGeminiClient, concept_name: str, description: str) -> Tuple[
         Optional[bool], Optional[float]]:
     prompt = MEMBERSHIP_PROMPT.format(concept=concept_name, desc=description)
@@ -162,7 +160,6 @@ def classify_membership_with_desc(client: SimpleGeminiClient, concept_name: str,
     except Exception:
         pass
     return None, None
-
 
 def _process_single_feature(client: SimpleGeminiClient, concept_name: str, row: pd.Series, source_col: str, top_k: int,
                              model_name: str, rank: int, ratio_col: str) -> Optional[Dict[str, Any]]:
@@ -194,7 +191,6 @@ def _process_single_feature(client: SimpleGeminiClient, concept_name: str, row: 
     except Exception as e:
         print(f"[warn] Error interpreting feature (layer={row.get('layer', 0)}, feature={row.get('feature', 'N/A')}): {e}")
         return None
-
 
 def interpret_source(client: SimpleGeminiClient, df_tokens: pd.DataFrame, concept_name: str, model_name: str, rank: int,
                      source_col: str, out_path: Path, ratio_col: str, top_k: int, save_every: int, resume: bool,
@@ -238,7 +234,6 @@ def interpret_source(client: SimpleGeminiClient, df_tokens: pd.DataFrame, concep
             subset=["layer", "feature", "source"], keep="first")
     _atomic_write_csv(merged_final, out_path)
     return merged_final
-
 
 # -------------------- Main Driver --------------------
 
@@ -305,12 +300,10 @@ def run_for_concept_and_track(concept_name: str, track: str, client: SimpleGemin
         df_pot = df_pot.drop_duplicates(subset=["layer", "feature", "source"], keep="first").reset_index(drop=True)
 
     df_pot.to_csv(potential_out, index=False)
-    print(f"[done] Saved interpretations to {interp_dir}")
-
+    print(f"[done] Saved interpretations to {short_path(interp_dir)}")
 
 def main():
-    from dotenv import load_dotenv
-    load_dotenv()
+    load_env()
     parser = argparse.ArgumentParser(description="Interpret MF features via Gemini (MLP and embedding tracks).")
     parser.add_argument("--concepts", nargs="+", default=[
         "Ancient Rome", "Artificial intelligence", "Baseball", "Cannabis",
@@ -331,7 +324,7 @@ def main():
     parser.add_argument("--activation-col", type=str, default="activating_tokens")
     parser.add_argument("--projection-col", type=str, default="projection_top_tokens")
     parser.add_argument("--top-k", type=int, default=20)
-    parser.add_argument("--gemini-model", type=str, default="models/gemini-2.5-flash-lite")
+    parser.add_argument("--gemini-model", type=str, default="gemini-2.5-flash-lite")
     parser.add_argument("--max-workers", type=int, default=5)
     parser.add_argument("--save-every", type=int, default=50)
     parser.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True,
@@ -358,6 +351,6 @@ def main():
         tracks_key = "_".join(args.tracks)
         update_timing(timing_path, f"{safe_concept}_rank{args.rank}_interp_{tracks_key}_s", elapsed)
 
-
 if __name__ == "__main__":
+    check_package_location()
     main()
