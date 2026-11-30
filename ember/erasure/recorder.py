@@ -167,10 +167,11 @@ class RunRecorder:
     def drop_final_rows(self, concept: str) -> None:
         for mode in self.policy.final_test_modes_for(concept):
             csv_path = self.final_csv(mode)
-            df = io.read_csv_safe(csv_path)
-            if df.empty or "concept" not in df.columns:
-                continue
-            df[df["concept"].astype(str) != str(concept)].to_csv(csv_path, index=False)
+            with io.file_lock(csv_path):     # shared by every concept's job
+                df = io.read_csv_safe(csv_path)
+                if df.empty or "concept" not in df.columns:
+                    continue
+                io.write_csv_atomic(df[df["concept"].astype(str) != str(concept)], csv_path)
             self._final[mode].pop(concept, None)
         for kind in GENERATION_FILES:
             self.paths.generations(concept, kind).unlink(missing_ok=True)
@@ -189,14 +190,15 @@ class RunRecorder:
         for mode, qa in qa_by_mode.items():
             col = RELEARN_COLUMN[mode]
             csv_path = self.final_csv(mode)
-            df = io.read_csv_safe(csv_path)
-            if df.empty or "concept" not in df.columns:
-                continue
-            mask = df["concept"].astype(str) == str(concept)
-            if not mask.any():
-                continue
-            df.loc[mask, col] = qa
-            df.to_csv(csv_path, index=False)
+            with io.file_lock(csv_path):     # shared by every concept's job
+                df = io.read_csv_safe(csv_path)
+                if df.empty or "concept" not in df.columns:
+                    continue
+                mask = df["concept"].astype(str) == str(concept)
+                if not mask.any():
+                    continue
+                df.loc[mask, col] = qa
+                io.write_csv_atomic(df, csv_path)
             if concept in self._final[mode]:
                 self._final[mode][concept][col] = qa
             log.info("patched %s with %s=%.4f", csv_path.name, col, qa)

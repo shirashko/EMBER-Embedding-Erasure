@@ -111,3 +111,58 @@ class ELMAdapterCleanupTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _append_rows(path, worker, n):
+    from ember.erasure import io
+    for i in range(n):
+        io.append_csv_row(Path(path), {"concept": f"c{worker}", "i": i, "relearn": float("nan")},
+                          columns=["concept", "i", "relearn"])
+
+
+def _patch_rows(path, worker, n):
+    import pandas as pd
+    from ember.erasure import io
+    for _ in range(n):
+        with io.file_lock(Path(path)):
+            df = io.read_csv_safe(Path(path))
+            if df.empty:
+                continue
+            df.loc[df["concept"] == f"c{worker}", "relearn"] = 1.0
+            io.write_csv_atomic(df, Path(path))
+    assert pd is not None
+
+
+class SharedCsvTest(unittest.TestCase):
+    def test_concurrent_appends_and_patches_lose_nothing(self):
+        import multiprocessing as mp
+        import pandas as pd
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "final_test_mc.csv"
+            ctx = mp.get_context("spawn")
+            procs = [ctx.Process(target=_append_rows, args=(str(path), w, 25)) for w in range(8)]
+            procs += [ctx.Process(target=_patch_rows, args=(str(path), w, 10)) for w in range(8)]
+            for p in procs:
+                p.start()
+            for p in procs:
+                p.join(120)
+                self.assertEqual(p.exitcode, 0)
+            df = pd.read_csv(path)
+            self.assertEqual(len(df), 8 * 25)
+            self.assertEqual(sorted(df.groupby("concept").size().tolist()), [25] * 8)
+            self.assertFalse((Path(tmp) / "final_test_mc.csv.lock").exists())
+
+    def test_stale_lock_is_removed(self):
+        from ember.erasure import io
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.csv"
+            lock = Path(tmp) / "x.csv.lock"
+            lock.mkdir()
+            os.utime(lock, (0, 0))                      # left by a killed process long ago
+            with io.file_lock(path, stale_after=60):
+                self.assertTrue(lock.is_dir())
+            self.assertFalse(lock.exists())
+            lock.mkdir()                                # fresh lock held by someone else
+            with self.assertRaises(TimeoutError):
+                with io.file_lock(path, stale_after=60, timeout=0.5):
+                    pass

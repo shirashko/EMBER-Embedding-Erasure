@@ -19,9 +19,12 @@ A run's full paths come from :class:`ember.erasure.paths.RunPaths`. Under
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import os
+import random
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -84,6 +87,52 @@ def _csv_header(path: Path) -> List[str]:
         return next(csv.reader(f), [])
 
 
+@contextlib.contextmanager
+def file_lock(path: Path, *, stale_after: float = 120.0, timeout: float = 1800.0):
+    """Exclusive lock on ``path`` across processes and nodes.
+
+    The shared NFS mount has no working fcntl/flock between nodes (``nolock``), so the
+    lock is a ``<path>.lock`` directory: ``mkdir`` is atomic on the server. Critical
+    sections are short, so a lock older than ``stale_after`` seconds is left over from
+    a process that was killed (e.g. preempted) and is removed.
+    """
+    lock = path.with_name(path.name + ".lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    start = time.monotonic()
+    while True:
+        try:
+            os.mkdir(lock)
+            break
+        except FileExistsError:
+            try:
+                age = time.time() - lock.stat().st_mtime
+            except FileNotFoundError:
+                continue
+            if age > stale_after:
+                try:
+                    os.rmdir(lock)
+                except OSError:
+                    pass
+                continue
+            if time.monotonic() - start > timeout:
+                raise TimeoutError(f"could not lock {path} within {timeout:.0f}s ({lock} exists)")
+            time.sleep(0.2 + random.random() * 0.3)
+    try:
+        yield
+    finally:
+        try:
+            os.rmdir(lock)
+        except OSError:
+            pass
+
+
+def write_csv_atomic(df: pd.DataFrame, path: Path) -> None:
+    """Rewrite ``path`` via a temp file and rename, so readers never see it half-written."""
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    df.to_csv(tmp, index=False)
+    os.replace(tmp, path)
+
+
 def append_csv_row(path: Path, row: Dict[str, Any],
                    columns: Optional[Sequence[str]] = None) -> None:
     """Append one row to ``path``, creating parent dirs + header on first write.
@@ -98,19 +147,20 @@ def append_csv_row(path: Path, row: Dict[str, Any],
     df = pd.DataFrame([row])
     if columns is not None:
         df = df.reindex(columns=list(columns))
-    if path.exists():
-        header = _csv_header(path)
-        missing = [c for c in df.columns if c not in header]
-        if header and missing:
-            raise ValueError(
-                f"{path} has no columns {missing}; it was written by a run with "
-                "different settings. Use --overwrite or a fresh output_root.")
-        if header:
-            df = df.reindex(columns=header)
-    df.to_csv(path,
-              mode="a" if path.exists() else "w",
-              header=not path.exists(),
-              index=False)
+    with file_lock(path):          # several jobs may append to one file (e.g. final_test_mc.csv)
+        if path.exists():
+            header = _csv_header(path)
+            missing = [c for c in df.columns if c not in header]
+            if header and missing:
+                raise ValueError(
+                    f"{path} has no columns {missing}; it was written by a run with "
+                    "different settings. Use --overwrite or a fresh output_root.")
+            if header:
+                df = df.reindex(columns=header)
+        df.to_csv(path,
+                  mode="a" if path.exists() else "w",
+                  header=not path.exists(),
+                  index=False)
 
 
 def save_json_atomic(path: Path, obj: Any) -> None:
@@ -187,6 +237,8 @@ def load_best_embed_map(best_embed_csv: Path) -> Dict[str, float]:
 
 __all__ = [
     "ROOT_DIR",
+    "file_lock",
+    "write_csv_atomic",
     "DATA_DIR",
     "method_dir_name",
     "output_base",
