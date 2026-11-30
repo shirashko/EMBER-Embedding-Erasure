@@ -12,7 +12,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from ember.env import check_package_location, load_env
-from ember.evals.gemini import make_client, normalize_model_name
+from ember.evals.gemini import auth_error, make_client, normalize_model_name
 from ember.timing import Timer
 from ember.utils import _safe_concept, _safe_model_name, update_timing
 from ember.display import short_path
@@ -122,6 +122,9 @@ class SimpleGeminiClient:
                 if not isinstance(text, str) or not text.strip(): raise RuntimeError("Gemini returned empty text.")
                 return text.strip()
             except Exception as e:
+                fatal = auth_error(e)
+                if fatal is not None:
+                    raise fatal from e
                 last_err = e
                 print(f"[Gemini] error {e}, attempt {attempt}/{self.max_retries}")
                 if attempt < self.max_retries: time.sleep(self.sleep_seconds)

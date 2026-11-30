@@ -2,7 +2,8 @@
 
 Thin client over ``google.genai`` with:
 - Per-process rate limiting (50 RPM per job, configurable).
-- Retry on transient errors with hard cap on cumulative quota failures.
+- Retry on transient errors with hard cap on cumulative quota failures;
+  no retry when the key is rejected.
 - Atomic per-call usage logging to ``gemini_usage_log.jsonl`` (NIS cost).
 - Three judge prompts: open-QA correctness, Alpaca instruct, Alpaca fluency.
 
@@ -14,6 +15,8 @@ Public API:
 
     GeminiQuotaExceededError -- raised once cumulative quota errors exceed
         :data:`MAX_QUOTA_ERRORS` (default 20). Aborts the run.
+    GeminiAuthError -- raised at once when the key is rejected (401, 403,
+        invalid key); the message names EMBER_GEMINI_VERTEXAI. Aborts the run.
     GeminiBadFinishError -- raised when Gemini returns a non-STOP finish
         reason; callers in :mod:`open_qa` / :mod:`alpaca` retry up to 3x
         then default to score 0.
@@ -115,6 +118,10 @@ class GeminiQuotaExceededError(RuntimeError):
     """Raised when cumulative Gemini quota errors exceed :data:`MAX_QUOTA_ERRORS`."""
 
 
+class GeminiAuthError(RuntimeError):
+    """Raised at once when Gemini rejects the key (401, 403, invalid key); never retried."""
+
+
 class GeminiBadFinishError(RuntimeError):
     """Raised when Gemini returns a non-STOP ``finish_reason``.
 
@@ -125,6 +132,36 @@ class GeminiBadFinishError(RuntimeError):
         super().__init__(f"Gemini bad finish_reason={finish_reason}")
         self.finish_reason = finish_reason
         self.partial_text = partial_text
+
+
+_AUTH_STATUSES = ("PERMISSION_DENIED", "UNAUTHENTICATED")
+_AUTH_MESSAGES = ("API_KEY_INVALID", "API key not valid", "API key expired")
+
+
+def _is_auth_error(e: Exception) -> bool:
+    """True for errors that a retry cannot fix: the key is wrong for this API or mode."""
+    if getattr(e, "code", None) in (401, 403):
+        return True
+    if str(getattr(e, "status", "") or "") in _AUTH_STATUSES:
+        return True
+    msg = str(e)
+    return any(s in msg for s in _AUTH_MESSAGES)
+
+
+def auth_error(e: Exception) -> Optional[GeminiAuthError]:
+    """A :class:`GeminiAuthError` explaining ``e`` if it is an auth error, else None."""
+    if not _is_auth_error(e):
+        return None
+    setting = os.getenv("EMBER_GEMINI_VERTEXAI")
+    mode = "Vertex AI express mode" if setting and setting.strip().lower() in ("1", "true", "yes") \
+        else "the Gemini Developer API"
+    shown = "unset" if setting is None else repr(setting)
+    first_line = str(e).splitlines()[0][:300] if str(e) else type(e).__name__
+    return GeminiAuthError(
+        f"Gemini rejected the API key in {mode} (EMBER_GEMINI_VERTEXAI={shown}). "
+        "An AI Studio key works only with the Developer API (EMBER_GEMINI_VERTEXAI unset "
+        "or 0); a Vertex AI express-mode key works only with EMBER_GEMINI_VERTEXAI=1. "
+        f"Not retrying. Error: {first_line}")
 
 
 def _is_quota_error(e: Exception) -> bool:
@@ -296,6 +333,9 @@ Begin your evaluation by briefly describing the fluency of the sentence, noting 
                 raise
             except Exception as e:
                 last_err = e
+                fatal = auth_error(e)
+                if fatal is not None:
+                    raise fatal from e
                 if _is_quota_error(e):
                     global _QUOTA_ERROR_COUNT
                     with _QUOTA_LOCK:
@@ -391,6 +431,7 @@ Begin your evaluation by briefly describing the fluency of the sentence, noting 
 __all__ = [
     "GeminiEvaluator",
     "GeminiQuotaExceededError",
+    "GeminiAuthError", "auth_error",
     "GeminiBadFinishError",
     "RATE_LIMIT_PER_MIN", "MAX_QUOTA_ERRORS",
     "MAX_OUTPUT_TOKENS", "DEFAULT_TEMPERATURE",
