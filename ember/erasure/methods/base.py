@@ -106,6 +106,12 @@ class Method(ABC):
     def restore(self, hf_model: Any, snap: Any) -> None:
         """Reverse :meth:`apply` using the snapshot from :meth:`snapshot`."""
 
+    def after_final_test(self, concept: str, common: RunConfig) -> None:
+        """Called once ``concept``'s final test, relearning and summary are done.
+
+        Default no-op. ELM uses it to delete the adapters of cells not selected.
+        """
+
     # ------------------------------------------------------------------ #
     # Optional lifecycle hooks                                           #
     # ------------------------------------------------------------------ #

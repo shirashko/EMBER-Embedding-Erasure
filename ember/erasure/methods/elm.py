@@ -47,10 +47,12 @@ Bands are inclusive ``[lo, hi]``.
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import itertools
 import json
 import math
 import os
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,6 +66,7 @@ from ember.erasure.config import RunConfig
 from ember.erasure.hf_layers import n_decoder_layers
 from ember.erasure.methods.base import Method, register
 from ember.erasure.model_loader import load_hf_model
+from ember.erasure.paths import RunPaths
 from ember.local_datasets import ConceptDataset
 from ember.models import model_family
 from ember.utils import _safe_concept, _safe_model_name
@@ -136,6 +139,9 @@ class ElmConfig:
     concept_descriptions: Optional[Dict[str, str]] = None
     # Working model, frozen teacher, LoRA merge and fluency sampling.
     dtype: str = "float32"
+    # Keep every cell's saved LoRA adapter after the final test (otherwise only
+    # the selected cell's is kept).
+    keep_adapters: bool = False
 
 
 # --------------------------------------------------------------------------- #
@@ -347,6 +353,51 @@ def build_consistency_data(model: Any, tokenizer: Any, common: RunConfig, concep
 # Stage 2: unlearning                                                         #
 # --------------------------------------------------------------------------- #
 
+# --------------------------------------------------------------------------- #
+# Saved adapters (reused between the grid, validation and the final test)      #
+# --------------------------------------------------------------------------- #
+
+ADAPTER_FORMAT_VERSION = 1
+# Settings that change what a cell trains (the grid axes are in the resume key).
+_TRAINING_SETTINGS = ("lora_targets", "lora_dropout", "top_k", "temperature",
+                      "erase_loss_scale", "retain_loss_scale", "consistence_loss_scale",
+                      "use_erase_soft_loss", "use_retain_soft_loss", "grad_accumulation_steps",
+                      "min_len", "max_len", "dtype")
+
+
+def _sha256(obj: Any) -> str:
+    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                          ).hexdigest()
+
+
+def adapters_root(common: RunConfig, concept: str) -> Path:
+    return RunPaths.from_config(common).train_concept(concept) / "adapters"
+
+
+def save_adapter(peft_model: Any, path: Path, fingerprint: Dict[str, Any],
+                 info: Dict[str, Any]) -> None:
+    """Save the LoRA adapter (in the training dtype), its fingerprint and training info."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    peft_model.save_pretrained(str(tmp))
+    (tmp / "fingerprint.json").write_text(json.dumps(fingerprint, indent=2) + "\n")
+    (tmp / "info.json").write_text(json.dumps(info, indent=2) + "\n")
+    shutil.rmtree(path, ignore_errors=True)
+    os.replace(tmp, path)
+
+
+def saved_adapter_info(path: Path, fingerprint: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The saved training info if ``path`` holds an adapter with this fingerprint, else None."""
+    try:
+        if json.loads((path / "fingerprint.json").read_text()) != fingerprint:
+            return None
+        if not any(path.glob("adapter_model.*")):
+            return None
+        return json.loads((path / "info.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
 @torch.no_grad()
 def update_survival(peft_model: Any, target_dtype: torch.dtype) -> Dict[str, float]:
     """How much of the LoRA update survives casting the merged weights to ``target_dtype``.
@@ -395,6 +446,7 @@ class ELMMethod(Method):
         self._working_model: Any = None
         self._forget: Optional[List[str]] = None
         self._retain: Optional[List[str]] = None
+        self._last_adapter: Optional[Path] = None
 
     def validate_config(self, common: RunConfig) -> None:
         cfg = common.method_cfg
@@ -505,6 +557,21 @@ class ELMMethod(Method):
         return {"num_epochs": epochs, "loss_erase": losses["erase"],
                 "loss_retain": losses["retain"], "loss_consistence": losses["consistence"]}
 
+    def adapter_fingerprint(self, hp: Dict[str, Any], concept: str, common: RunConfig,
+                            consistency: Optional[List[Dict[str, str]]]) -> Dict[str, Any]:
+        """Everything that determines the trained adapter of this cell."""
+        cfg = common.method_cfg
+        return {
+            "format_version": ADAPTER_FORMAT_VERSION,
+            "model_name": common.model_name, "concept": concept, "seed": int(common.seed),
+            "cell": list(schema.hp_key(hp, self.hp_key_columns())),
+            "num_epochs": num_epochs(cfg, len(self._forget)),
+            "settings": {k: getattr(cfg, k) for k in _TRAINING_SETTINGS},
+            "concept_description": concept_description(concept, cfg.concept_descriptions),
+            "data_sha256": _sha256([self._forget, self._retain]),
+            "consistency_sha256": _sha256(consistency) if consistency is not None else None,
+        }
+
     def merge_for_eval(self, peft_model: Any, eval_dtype: torch.dtype, common: RunConfig) -> Any:
         """Merge the LoRA in elm.dtype, then cast to the pipeline's dtype."""
         if next(peft_model.parameters()).dtype != eval_dtype:
@@ -532,10 +599,37 @@ class ELMMethod(Method):
                                         "scripts/prepare_elm_consistency.py first or set "
                                         "elm.generate_consistency_if_missing: true")
             consistency = build_consistency_data(model, work_tok, common, concept, self._forget)
-        peft_model = self.add_lora(model, hp, common)
-        info = self.train(peft_model, work_tok, hp, concept, common, consistency)
+        # A cell trained before (grid -> validation -> final test) with the same
+        # fingerprint is loaded instead of trained again; the merge and the cast are
+        # deterministic, so the evaluated model is exactly the one the grid scored.
+        fingerprint = self.adapter_fingerprint(hp, concept, common, consistency)
+        path = adapters_root(common, concept) / _sha256(fingerprint)[:16]
+        info = saved_adapter_info(path, fingerprint)
+        if info is not None:
+            from peft import PeftModel
+            model.requires_grad_(False)
+            model.config.use_cache = False
+            peft_model = PeftModel.from_pretrained(model, str(path))
+            log.info("ELM: reusing this cell's trained adapter <- %s", path)
+        else:
+            peft_model = self.add_lora(model, hp, common)
+            info = self.train(peft_model, work_tok, hp, concept, common, consistency)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            save_adapter(peft_model, path, fingerprint, info)
+            log.info("ELM: saved this cell's adapter -> %s", path)
+        self._last_adapter = path
         self._working_model = self.merge_for_eval(peft_model, hf_model.dtype, common)
-        return info
+        return dict(info)
+
+    def after_final_test(self, concept: str, common: RunConfig) -> None:
+        """Delete the concept's other saved adapters unless elm.keep_adapters."""
+        if common.method_cfg.keep_adapters:
+            return
+        root = adapters_root(common, concept)
+        for path in sorted(root.glob("*")) if root.is_dir() else []:
+            if path.is_dir() and path != self._last_adapter:
+                shutil.rmtree(path, ignore_errors=True)
+        log.info("ELM: kept only the selected cell's adapter under %s", root)
 
     def get_model_to_eval(self) -> Optional[Any]:
         return self._working_model

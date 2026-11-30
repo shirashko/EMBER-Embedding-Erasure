@@ -548,6 +548,7 @@ def _run_final_test(method: methods_base.Method, cfg: RunConfig, policy: EvalPol
                 selected_hyperparameters=apply_hp,
                 selection=selection_record,
             )
+            method.after_final_test(concept, cfg)
 
             method.on_concept_end(hf_model, concept, cfg)
             method.restore(hf_model, snap)
