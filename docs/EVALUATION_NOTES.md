@@ -182,6 +182,15 @@ released code (`external/ELM`, with the bug fixes listed in
   fraction kept) or above `eval.max_qa_acc` stops early and is written with
   `harmonic` = 0 as a penalty; its unevaluated metrics are not real scores.
   Validation and the final test always evaluate fully.
+- **Relearning is isolated per concept.** Relearning fine-tunes every weight of
+  the model it is given. For methods that edit the shared model in place (SNMF,
+  PISCES, EMBER), the method's restore only undoes its own edit, so in a job with
+  several concepts the next concept's final test, checkpoint and relearning would
+  start from the previous concept's relearned weights. The pipeline now snapshots
+  the whole model on CPU before relearning and restores it afterwards (about
+  16 GB of CPU memory for Llama-3.1-8B). RMU, CRISP and ELM relearn their own
+  working copy and were not affected. Every archived job ran a single concept,
+  so archived results are not affected.
 - **Without the LLM judge** (`--skip-llm-judge`), the open-QA final test is not
   run and Alpaca is not scored; only the multiple-choice metrics exist.
 

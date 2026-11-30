@@ -593,31 +593,67 @@ def _run_relearning_and_update(
         )
         return metrics
 
-    relearn_mod.run_relearning(
-        model_to_relearn, tokenizer,
-        paragraphs=paras,
-        model_name=cfg.model_name,
-        concept=concept,
-        eval_fn=_epoch_eval,
-        relearn_csv_path=relearn_csv,
-        max_paragraphs=cfg.relearning.max_paragraphs,
-    )
-
-    relearned_qa: Dict[str, float] = {}
-    for mode in policy.final_test_modes_for(concept):
-        log.info("relearning post-eval: %s", mode)
-        metrics, records = eval_mod.evaluate_model(
-            model_to_relearn, baselines=baselines[mode],
-            concept_name=concept, mode=mode,
-            eval_alpaca=False, eval_mmlu=False,
-            min_mmlu=None, max_qa_acc=None,
-            tokenizer=tokenizer, **policy.eval_kwargs(),
+    # Relearning fine-tunes every weight of the model it is given. When that is the shared
+    # model (methods that edit it in place: SNMF, PISCES, EMBER), a method's restore()
+    # only undoes its own edit, so everything relearning changed is put back here.
+    # Working-copy methods (RMU, CRISP, ELM) relearn their own copy, which they free.
+    snap = _snapshot_weights(hf_model) if model_to_relearn is hf_model else None
+    try:
+        relearn_mod.run_relearning(
+            model_to_relearn, tokenizer,
+            paragraphs=paras,
+            model_name=cfg.model_name,
+            concept=concept,
+            eval_fn=_epoch_eval,
+            relearn_csv_path=relearn_csv,
+            max_paragraphs=cfg.relearning.max_paragraphs,
         )
-        relearned_qa[mode] = float(metrics.get("qa_acc", float("nan")))
-        if mode == "test_mc":
-            recorder.save_generations(concept, "relearning", records)
+
+        relearned_qa: Dict[str, float] = {}
+        for mode in policy.final_test_modes_for(concept):
+            log.info("relearning post-eval: %s", mode)
+            metrics, records = eval_mod.evaluate_model(
+                model_to_relearn, baselines=baselines[mode],
+                concept_name=concept, mode=mode,
+                eval_alpaca=False, eval_mmlu=False,
+                min_mmlu=None, max_qa_acc=None,
+                tokenizer=tokenizer, **policy.eval_kwargs(),
+            )
+            relearned_qa[mode] = float(metrics.get("qa_acc", float("nan")))
+            if mode == "test_mc":
+                recorder.save_generations(concept, "relearning", records)
+    finally:
+        if snap is not None:
+            _restore_weights(hf_model, snap)
 
     recorder.relearned(concept, relearned_qa)
+
+
+def _snapshot_weights(model: Any) -> Dict[str, Any]:
+    """CPU copy of every parameter and buffer, plus the state relearning changes."""
+    with Timer() as t, torch.no_grad():
+        tensors = {k: v.detach().to("cpu", copy=True)
+                   for k, v in [*model.named_parameters(), *model.named_buffers()]}
+    log.info("relearning: snapshot of %d tensors (%.1f GiB) in %.1fs", len(tensors),
+             sum(v.numel() * v.element_size() for v in tensors.values()) / 2**30,
+             t["elapsed"])
+    return {"tensors": tensors,
+            "requires_grad": {k: p.requires_grad for k, p in model.named_parameters()},
+            "use_cache": getattr(model.config, "use_cache", None)}
+
+
+def _restore_weights(model: Any, snap: Dict[str, Any]) -> None:
+    """Put back every parameter and buffer from :func:`_snapshot_weights`."""
+    tensors = snap["tensors"]
+    with Timer() as t, torch.no_grad():
+        for k, v in [*model.named_parameters(), *model.named_buffers()]:
+            v.copy_(tensors[k])
+        for k, p in model.named_parameters():
+            p.requires_grad = snap["requires_grad"][k]
+            p.grad = None
+    if snap["use_cache"] is not None:
+        model.config.use_cache = snap["use_cache"]
+    log.info("relearning: restored the model's weights in %.1fs", t["elapsed"])
 
 
 __all__ = ["run"]
