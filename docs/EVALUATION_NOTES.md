@@ -33,6 +33,15 @@ Other deliberate differences:
   memory at 8 on an 80 GB H100. CRISP's LoRA loop has no gradient
   accumulation, so WMDP really trains with batch 4.
 
+## Feature interpretation
+
+- **Gemini's default generation settings.** `ember.interpret_features` asks Gemini
+  for each feature's description and concept membership without setting a
+  temperature or an output limit, as the original code did.
+- **Not deterministic.** The interpreter's output can differ between runs, so
+  re-interpreting the same features can select a somewhat different feature set.
+  The published features (`ClSu/ember-features`) come from the original runs.
+
 ## WMDP data
 
 - **No passage is dropped by length.** The WMDP sources are capped at 1000

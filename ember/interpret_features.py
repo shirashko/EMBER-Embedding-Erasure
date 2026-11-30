@@ -10,7 +10,6 @@ import concurrent.futures
 
 import pandas as pd
 from tqdm import tqdm
-from google.genai import types  # type: ignore
 
 from ember.env import check_package_location, load_env
 from ember.evals.gemini import make_client, normalize_model_name
@@ -100,7 +99,7 @@ class SimpleGeminiClient:
     def __init__(self, model_name: str = "gemini-2.5-flash-lite", max_retries: int = 3, sleep_seconds: float = 5.0):
         self.client = make_client()
         self.model_name = normalize_model_name(model_name)
-        self.gen_config = types.GenerateContentConfig(temperature=0.2, max_output_tokens=350)
+        # No generation config: Gemini's defaults, as in the original code.
         self.max_retries = max_retries
         self.sleep_seconds = sleep_seconds
 
@@ -111,7 +110,6 @@ class SimpleGeminiClient:
                 resp = self.client.models.generate_content(
                     model=self.model_name,
                     contents=prompt,
-                    config=self.gen_config,
                 )
                 text = getattr(resp, "text", None)
                 if not isinstance(text, str) or not text.strip():
