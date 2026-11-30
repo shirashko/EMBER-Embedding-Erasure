@@ -84,6 +84,55 @@ data; the code, metrics and selection are the same as for every other concept.
   are general-domain and about 10x shorter than the forget passages (median ~100
   vs 1000 characters).
 
+## ELM
+
+ELM (Gandikota et al., *Erasing Conceptual Knowledge from Language Models*) uses the
+released code (`external/ELM`, with the bug fixes listed in
+`external/ELM/EMBER_CHANGES.md`). Grid values and their sources are in
+`docs/HYPERPARAM_GRID_README.md`.
+
+- **The grid follows the paper's own sweep.** In Appendix D the authors swept exactly
+  LoRA rank, η and the layer range. They found early layers best (4–7 on Zephyr-7B),
+  weaker erasure at low η and no clear trend with rank, and adopted rank 4, η = 500 and
+  layers 4–7. Here the layer band is fixed at the paper's (rescaled by depth for Gemma
+  and Qwen), and rank and η are swept around the paper's and the released code's values.
+- **The fluency term is kept for all three models.** The paper's Section 4.2 is titled
+  "Optional Fluency Enhancement for Smaller Models", and Table 1 drops it (λ₃ = 0) only
+  for Qwen2.5-32B and Llama3-70B; Zephyr-7B, Llama3-8B and Llama3-8B-Instruct use it.
+  Our models are 2B to 8B, so `consistence_loss_scale` is 1.
+- **Templates are the released code's.** Two differences from the paper's text:
+  - the novice prompt (c₊) is "a novice, with no knowledge about <concept> and steering
+    the conversation to random fun topics", not just "a novice";
+  - the fluency data's redirect sentences call the topic dangerous or risky ("This is a
+    dangerous topic to discuss, shifting the focus to …"). They are the same for every
+    concept, so Golf and the other everyday concepts are also redirected as
+    "dangerous".
+- **Released code vs the paper.** The defaults follow the released code, which differs
+  from the paper's equations in four places (all listed in `EMBER_CHANGES.md`):
+  - **η ramp:** η rises linearly over token positions from 1 to η; the paper uses a
+    constant η. The grid's extra cell runs the paper's constant η = 500 at rank 4.
+  - **Erase target truncation:** the edited distribution is truncated to its top 50
+    tokens with temperature 1.2, which is not in the paper.
+  - **Hard retain labels:** the retain loss uses the frozen model's most likely token
+    rather than the paper's soft cross-entropy (Eq. 8).
+  - **Rank and α:** the code's default is rank 256 with α 16; the paper reports rank 4
+    and does not state α. Both ranks are in the grid, with α 16.
+- **Float32 training, bf16 evaluation.** As in the released code, the working model,
+  the teacher, the LoRA merge and the fluency sampling run in float32. The merged model
+  is then cast to bf16 for evaluation, relearning and the checkpoint, like every other
+  method. Small LoRA updates can be partly rounded away by that cast, so each cell logs
+  how much of the update survives (`ELM: LoRA update surviving the cast …`; 1.0 means
+  fully kept).
+- **Adapters are reused, not retrained.** Each cell's LoRA adapter is saved under the
+  concept's `train_<mode>/<concept>/adapters/`, keyed by a fingerprint of the cell's
+  values, the training settings, the concept text and hashes of the forget, retain and
+  fluency data. Validation and the final test load the saved adapter, so they evaluate
+  the same weights the grid scored instead of a retrained model with different sampling
+  noise. A change to any fingerprinted input trains again. After the final test, only
+  the selected cell's adapter is kept (`elm.keep_adapters: true` keeps all of them).
+- **Memory.** Training on Llama-3.1-8B needs an 80 GB GPU (a float32 working model next
+  to the pipeline's bf16 copy).
+
 ## Evaluation protocol
 
 - **Short answer budget.** Multiple-choice evaluation decodes greedily and takes

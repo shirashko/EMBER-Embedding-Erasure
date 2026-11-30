@@ -150,10 +150,17 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 ```
 
 **Methods** (the `method` field / config prefix): `snmf`, `rmu`, `crisp`, `pisces`,
-`ember`. Config names follow `<method>_<model>.yaml` for the method alone and
+`elm`, `ember`. Config names follow `<method>_<model>.yaml` for the method alone and
 `<method>_ember_<model>.yaml` to augment it with the EMBER embedding edit, where
 `<model>` is `gemma` or `llama`. For example, `configs/rmu_ember_llama.yaml` runs RMU
 with EMBER on Llama.
+
+**ELM** (Gandikota et al.) runs alone, without the EMBER step:
+`configs/elm_{gemma,llama,qwen}.yaml`, with one manifest per model in
+`configs/elm_configs/`. Its fluency data is generated once per concept and cached under
+`data/elm_consistency/`; `scripts/prepare_elm_consistency.py` fills the cache on a
+separate job. ELM on Llama needs an 80 GB GPU (H100). The grid and its sources are in
+[docs/HYPERPARAM_GRID_README.md](docs/HYPERPARAM_GRID_README.md).
 
 **Config files.** A config has shared sections (`ember_step`, `feature_selection`,
 `eval`, `relearning`, `checkpoint`) and one section named after its

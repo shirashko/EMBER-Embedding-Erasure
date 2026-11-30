@@ -6,6 +6,7 @@ Grid-search spaces for the non-EMBER configs in `configs/`:
 - `crisp_{gemma,llama}.yaml`
 - `snmf_{gemma,llama}.yaml`
 - `pisces_{gemma,llama}.yaml`
+- `elm_{gemma,llama,qwen}.yaml`
 
 All set `ember_step.enabled: false`, so only the method's own HPs are swept.
 
@@ -23,7 +24,7 @@ All set `ember_step.enabled: false`, so only the method's own HPs are swept.
 
 | Key | Meaning |
 |-----|---------|
-| `method` | Algorithm: `rmu`, `crisp`, `snmf`, or `pisces`. |
+| `method` | Algorithm: `rmu`, `crisp`, `snmf`, `pisces`, or `elm`. |
 | `model_name` | HF model id. |
 | `rank` | SNMF/embedding factorization rank in `mf_outputs/` (must match trained features; not swept here). |
 | `seed` | Reproducibility seed. |
@@ -174,6 +175,89 @@ The feature lists are the original ones. The Gemma file lists **Uranium** twice 
 | Parameter | Value | Source |
 |-----------|-------|--------|
 | model dtype | `bf16` (fixed in code; there is no config key) | code |
+
+---
+
+## ELM — 9 cells
+
+Configs: `configs/elm_{gemma,llama,qwen}.yaml` (Llama and Qwen are `extends:` overlays of
+the Gemma config). Method: Gandikota et al., *Erasing Conceptual Knowledge from Language
+Models* (ELM). The code is vendored at `external/ELM` as a submodule fork; the
+fork's fixes and the places where the released code differs from the paper are listed in
+`external/ELM/EMBER_CHANGES.md`. ELM runs alone: `ember_step.enabled: true` is rejected for
+`method: elm`.
+
+**Sources.** Every grid value comes from one of three places:
+
+- **ELM paper, Appendix D.** The authors swept exactly LoRA rank, η and the layer range.
+  They found early layers best (4–7 on Zephyr-7B), weaker erasure at low η and no clear
+  trend with rank, and adopted rank 4, η = 500 and layers 4–7.
+- **Released code** (`external/ELM/trainscripts/erase.py` defaults and the README's
+  training commands): rank 256, α 16, lr 5e-5, η 1000 ramped linearly over token
+  positions, float32, top-k 50, temperature 1.2, gradient accumulation 4, 3,000 training
+  samples.
+- **PISCES paper's ELM baseline:** η ∈ {1000, 2000, 5000}.
+
+### Two stages
+
+1. **Fluency data**: one guided continuation per forget sentence, sampled from the frozen
+   model. It does not depend on any grid value, so it is generated once per (model,
+   concept, seed) and cached at `data/elm_consistency/<model>/<concept>_seed<S>.json`. Every
+   cell, validation and the final test reuse it. Generate it on its own job with
+   `scripts/prepare_elm_consistency.py --config configs/elm_<model>.yaml --concepts ...`, or
+   let the first cell generate it (`elm.generate_consistency_if_missing: true`). Concurrent
+   jobs on the same concept are safe: one generates under a file lock, the others wait and
+   load it, and the file is written atomically.
+2. **Unlearning (per cell)**: fresh float32 working model → LoRA on the layer band → ELM
+   loss (erase + retain + fluency) → merge the LoRA → cast to bf16 → evaluate. The teacher
+   is the same model with its adapters disabled. Each cell's adapter is saved, so
+   validation and the final test load it instead of training again (see
+   `docs/EVALUATION_NOTES.md`).
+
+### Grid search (swept)
+
+| Parameter | Values | Source |
+|-----------|--------|--------|
+| `lora_rank_grid` | `4`, `256` | 4: ELM paper (App. D); 256: released code |
+| `eta_grid` | `500`, `1000`, `2000`, `5000` | 500: ELM paper (App. D); 1000: released code; 2000, 5000: PISCES ELM baseline |
+| `extra_cells` | rank `4`, η `500`, `eta_schedule: constant` | the ELM paper's adopted setting (App. D) |
+
+The product cells use the released code's linear η ramp; the extra cell uses the paper's
+constant η.
+
+**Total:** `2 × 4 + 1 = 9`
+
+Every `*_grid` key is a grid axis (`layer_bands`, `lora_rank_grid`, `lora_alpha_grid`,
+`eta_grid`, `eta_schedule_grid`, `lr_grid`), so adding a value to any of them (for
+example a second lr) is a config change only; cells already in the product are not
+repeated by `extra_cells`.
+
+### Fixed (single-value axes and settings)
+
+| Parameter | Value | Source |
+|-----------|-------|--------|
+| `layer_bands` | Llama `[4,7]` · Gemma `[3,6]` · Qwen `[3,6]` (`null` in YAML) | ELM paper (App. D): layers 4–7 of a 32-layer model. Llama-3.1-8B uses it directly; Gemma-2 (26 layers) and Qwen3.5 (24 layers) use it rescaled by depth. On Qwen3.5 the band holds one full-attention layer and three Gated-DeltaNet layers. |
+| `lora_alpha_grid` | `16` | released code (`--lora_alpha 16`, independent of rank; the paper does not state α), so α/r is 4 at rank 4 and 0.0625 at rank 256 |
+| `eta_schedule_grid` | `linear` | released code: η ramps from 1 to η over each sentence's positions |
+| `lr_grid` | `5e-5` | released code (the paper does not state lr) |
+| `train_samples` | `3000` | released code's sample count; `num_epochs = round(3000 / n_forget)` (10 for ~300 forget sentences) |
+| `dtype` | `float32` | released code's default. Working model, teacher, LoRA merge and fluency sampling run in float32; the merged model is cast to bf16 for evaluation, relearning and the checkpoint, like every other method. Each cell logs how much of the update survives the cast. |
+| `lora_targets` | `all` | q/k/v/o + gate/up/down (released code's `mlp-attn`); on Qwen3.5 also the DeltaNet projections |
+| `top_k`, `temperature` | `50`, `1.2` | released code (truncation of the erase target) |
+| `erase/retain/consistence_loss_scale` | `1`, `1`, `1` | λ₁, λ₂, λ₃. The fluency term is kept for all three models (ELM paper Sec. 4.2 and Table 1; see `docs/EVALUATION_NOTES.md`) |
+| `use_erase_soft_loss` / `use_retain_soft_loss` | `true` / `false` | released code |
+| `grad_accumulation_steps` | `4` | released code (batch size 1) |
+| `min_len` / `max_len` | `50` / `700` chars | released code's `prepare_prompts`: drop short texts, truncate long ones |
+| `consistency_gamma` | `3.0` | released code (guidance scale for the fluency data) |
+
+Forget and retain texts come from `data/concept_sentences.json` and the neutral retain
+sentences, with the same seeded split as RMU and CRISP. The concept text put into ELM's
+templates is the concept name; for `wmdp-bio` and `wmdp-cyber` it is ELM's keyword list
+(`external/ELM/data/wmdp-keywords.json`). `elm.concept_descriptions` overrides it per
+concept.
+
+**Memory.** ELM on Llama needs an 80 GB GPU (H100): the float32 working model (~32 GB)
+sits next to the pipeline's bf16 copy (~16 GB).
 
 ---
 
