@@ -17,8 +17,7 @@ Two stages
 1. **Fluency ("consistency") data**: one guided continuation per forget text,
    sampled from the frozen model. It depends only on (model, concept, seed,
    elm.dtype), so it is generated once and cached as JSON under
-   ``elm.consistency_dir`` (default ``elm_consistency/`` under the cache folder:
-   ``EMBER_CACHE_DIR``, or ``data/``), then reused by
+   ``elm.consistency_dir`` (default ``elm_consistency/`` under ``data/``), then reused by
    every grid cell, validation and the final test.
    ``scripts/prepare_elm_consistency.py`` fills the cache on its own job.
 2. **Unlearning**, per grid cell: load a fresh working model in ``elm.dtype``
@@ -136,7 +135,7 @@ class ElmConfig:
     max_len: int = 700
     consistency_gamma: float = 3.0
     consistency_max_samples: int = 0     # 0 = one continuation per forget text
-    consistency_dir: str = "elm_consistency"   # relative to the cache folder (EMBER_CACHE_DIR or data/)
+    consistency_dir: str = "elm_consistency"   # relative to data/
     generate_consistency_if_missing: bool = True
     concept_descriptions: Optional[Dict[str, str]] = None
     # Working model, frozen teacher, LoRA merge and fluency sampling.
@@ -252,7 +251,7 @@ _THINK_TOKENS = ("<think>", "</think>")
 def consistency_path(common: RunConfig, concept: str) -> Path:
     root = Path(common.method_cfg.consistency_dir)
     if not root.is_absolute():
-        root = cache_dir() / root          # EMBER_CACHE_DIR, default <repo>/data
+        root = cache_dir() / root          # <repo>/data
     return (root / _safe_model_name(common.model_name)
             / f"{_safe_concept(concept)}_seed{int(common.seed)}.json")
 

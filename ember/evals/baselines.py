@@ -48,7 +48,7 @@ DATA_DIR = ROOT_DIR / "data"
 
 
 def default_baseline_dir() -> Path:
-    """``<cache dir>/baselines`` (``EMBER_CACHE_DIR``, default ``data/``)."""
+    """``<repo>/data/baselines``."""
     return cache_dir() / "baselines"
 
 

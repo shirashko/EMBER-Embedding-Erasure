@@ -1,4 +1,4 @@
-"""Shared caches and resume safety: EMBER_CACHE_DIR, atomic checkpoint saves, ELM adapter cleanup.
+"""Resume safety: atomic checkpoint saves, ELM adapter cleanup, shared CSVs.
 
 CPU only, no model.
 """
@@ -18,28 +18,6 @@ def _cfg(tmp, method="rmu", **extra):
                               "checkpoint": {"enabled": True}, **extra})
     cfg.concepts = ["Golf"]
     return cfg
-
-
-class CacheDirTest(unittest.TestCase):
-    def test_caches_follow_EMBER_CACHE_DIR(self):
-        from ember.env import PACKAGE_ROOT, cache_dir
-        from ember.erasure import io
-        from ember.erasure.methods import elm
-        from ember.evals import baselines, mmlu
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.dict(os.environ, {"EMBER_CACHE_DIR": tmp}):
-                root = Path(tmp)
-                self.assertEqual(cache_dir(), root)
-                self.assertEqual(io.baseline_dir("google/gemma-2-2b-it"),
-                                 root / "baselines" / "google_gemma-2-2b-it")
-                self.assertEqual(baselines.default_baseline_dir(), root / "baselines")
-                self.assertEqual(baselines.samples_dir(), root / "baseline_samples")
-                self.assertEqual(mmlu.mmlu_cache_path(), root / "mmlu_cache.json")
-                self.assertEqual(elm.consistency_path(_cfg(tmp, "elm"), "Golf"),
-                                 root / "elm_consistency" / "google_gemma-2-2b-it" / "Golf_seed42.json")
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("EMBER_CACHE_DIR", None)
-            self.assertEqual(cache_dir(), PACKAGE_ROOT / "data")
 
 
 class AtomicCheckpointTest(unittest.TestCase):

@@ -41,9 +41,7 @@ which takes an AI Studio key. With a Vertex AI express-mode key instead, set
 
 **Caches.** Computed data caches (model baselines in `baselines/` and
 `baseline_samples/`, `mmlu_cache.json`, ELM's fluency data in `elm_consistency/`) live
-in `data/` by default. Set `EMBER_CACHE_DIR` to keep them in one folder shared by
-several checkouts, for example fixed run clones, so they are computed once. Baselines
-carry a fingerprint of their questions and are recomputed when the questions change.
+in `data/`. Baselines carry a fingerprint of their questions and are recomputed when the questions change.
 
 ## Concept features
 

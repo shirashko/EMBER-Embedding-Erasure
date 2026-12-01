@@ -50,7 +50,7 @@ elm:
   max_len: 700
   consistency_gamma: 3.0
   consistency_max_samples: 0
-  consistency_dir: elm_consistency     # under the cache folder: EMBER_CACHE_DIR, or data/
+  consistency_dir: elm_consistency     # under data/
   generate_consistency_if_missing: true
   dtype: float32                       # released code's default
   keep_adapters: false

@@ -21,7 +21,7 @@ DATA_DIR = ROOT_DIR / "data"
 
 
 def mmlu_cache_path() -> Path:
-    """``<cache dir>/mmlu_cache.json`` (``EMBER_CACHE_DIR``, default ``data/``)."""
+    """``<repo>/data/mmlu_cache.json``."""
     return cache_dir() / "mmlu_cache.json"
 
 _DISK_CACHE: List[Dict[str, Any]] | None = None
