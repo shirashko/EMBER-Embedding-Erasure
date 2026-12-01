@@ -270,6 +270,11 @@ way, and its fluency data is written atomically. This makes runs safe on preempt
 partitions with `sbatch --requeue`; a cell that was running when the job stopped is
 trained again from the start.
 
+**Code version.** Each run records the git commit it ran from, and whether the checkout
+had uncommitted changes (with up to 20 changed files), under `code` in `timing.json` and in
+each checkpoint's `evaluation_summary.json`. A run from a dirty checkout logs a warning at
+start.
+
 Skipping the LLM judge is always explicit, either in the `args` column or with
 `SKIP_LLM_JUDGE=1`. Feature training uses the same runner, with `features` rows
 (`target` is the model; `args` takes `--rank`, `--seed`, `--tracks`, `--with-embedding`,

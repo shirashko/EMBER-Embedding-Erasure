@@ -32,6 +32,7 @@ from ember.erasure.eval_policy import EvalPolicy
 from ember.erasure.paths import RunPaths
 from ember.erasure.recorder import CHECKPOINT_META, RunRecorder
 from ember.erasure.methods import base as methods_base
+from ember import provenance
 from ember.timing import Timer
 
 # Per-concept wall-clock per stage, accumulated during one run() call and
@@ -67,6 +68,7 @@ def _write_timing_json(run_root: Path, cfg: RunConfig, method_name: str) -> None
         "per_concept": per_concept,
         "stage_totals_s": stage_totals,
         "total_s": round(sum(stage_totals.values()), 2),
+        "code": provenance.code_version(),
     }
     run_root.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2))
@@ -82,6 +84,12 @@ def run(cfg: RunConfig) -> None:
     log.set_context(method=cfg.method)
     log.info("starting pipeline: model=%s rank=%d train_eval=%s seed=%d concepts=%s",
              cfg.model_name, cfg.rank, cfg.train_eval, cfg.seed, cfg.concepts)
+    code = provenance.code_version()
+    log.info("code: commit %s%s", code["commit"] or "unknown (not a git checkout)",
+             " with uncommitted changes" if code["dirty"] else "")
+    if code["dirty"]:
+        log.warning("the checkout has uncommitted changes; the recorded commit does not fully "
+                    "describe this run's code: %s", ", ".join(code["changed_files"]))
 
     _seed_everything(cfg.seed)
     _STAGE_TIMES.clear()

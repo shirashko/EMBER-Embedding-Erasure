@@ -19,6 +19,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ember import provenance
 from ember.display import short_path
 from ember.erasure import io, log, schema
 from ember.erasure.config import RunConfig
@@ -278,6 +279,7 @@ class RunRecorder:
             "rank": self.cfg.rank,
             "seed": self.cfg.seed,
             "train_eval": self.cfg.train_eval,
+            "code": provenance.code_version(),
             "selected_hyperparameters": selected_hyperparameters,
             # How the final-test cell was chosen (source file, ranking column,
             # tie-break rule, candidate count).
