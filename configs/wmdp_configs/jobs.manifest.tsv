@@ -1,3 +1,4 @@
+# The crisp_llama rows need an 80 GB GPU (H100): sbatch --constraint=h100.
 kind	target	concept	train_eval	features_source	args
 config	configs/wmdp_configs/rmu_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
 config	configs/wmdp_configs/rmu_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge

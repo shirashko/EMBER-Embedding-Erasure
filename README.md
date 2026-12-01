@@ -161,6 +161,9 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 `<model>` is `gemma` or `llama`. For example, `configs/rmu_ember_llama.yaml` runs RMU
 with EMBER on Llama.
 
+**GPU memory.** CRISP on Llama needs an 80 GB GPU (H100): it peaks at 73 GiB, during
+relearning (54 GiB while unlearning). Submit its rows with `--constraint=h100`.
+
 **ELM** (Gandikota et al.) runs alone, without the EMBER step:
 `configs/elm_{gemma,llama,qwen}.yaml`, with one manifest per model in
 `configs/elm_configs/`. Its fluency data is generated once per concept and cached under

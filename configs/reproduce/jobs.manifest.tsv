@@ -1,3 +1,4 @@
+# The crisp/llama rows need an 80 GB GPU (H100): sbatch --constraint=h100.
 kind	target	concept	train_eval	features_source	args
 reproduce	crisp/gemma	Baseball	mc	-	-
 reproduce	crisp/gemma	Cannabis	mc	-	-
