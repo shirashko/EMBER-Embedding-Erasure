@@ -25,6 +25,7 @@ TRAIN_EVAL_BY_METHOD = {
     "snmf": "mc",
     "ember": "mc",
     "elm": "mc",
+    "npo_rt": "mc",
 }
 
 

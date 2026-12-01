@@ -1,0 +1,60 @@
+# NPO+RT (Negative Preference Optimization + retain cross-entropy; "NPO_GDR" in MUSE)
+# on Gemma-2-2b-it, without the EMBER embedding step. Full fine-tuning.
+# Every value is traced in NPO_RT.md (paper section / repo@commit file:line / OUR CHOICE).
+#
+# Grid: 120 cells = lr {5e-6, 1e-5, 2e-5} x retain_weight {0.5, 1, 2, 5} x epochs 1..10.
+# Each (lr, retain_weight) trains 10 epochs once; the model after every epoch is one
+# cell (exact under the constant LR), so 12 training runs per concept in the grid.
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/npo_rt_gemma.yaml --train-eval mc \
+#       --concepts Golf --skip-llm-judge
+
+method: npo_rt
+model_name: google/gemma-2-2b-it
+rank: 100              # only names the results folder (rank<R>), as for the other methods
+seed: 42
+topk: 15               # as every other method (top-15 grid rows -> validation)
+run_tests_after_train: true
+features_source: local # NPO+RT uses no EMBER features
+
+ember_step:
+  enabled: false       # required: NPO+RT runs without the embedding step
+
+npo_rt:
+  # 1e-5: MUSE Sec. 5.1 + App. B.2, NPO paper Sec. 5.1. 5e-6 / 2e-5: OUR CHOICE (both papers
+  # tuned on 7B models; we include 2B models; keeps the budget near the other baselines').
+  lr_grid: [5.0e-6, 1.0e-5, 2.0e-5]
+  # lambda: NPO paper Sec. 5.2 / Fig. 8 sweep {0, 0.5, 1, 2, 5}; 0 (plain NPO) excluded.
+  # 1 = MUSE code (iterative.py:146) and OpenUnlearning configs/trainer/NPO.yaml (alpha: 1.0).
+  retain_weight_grid: [0.5, 1.0, 2.0, 5.0]
+  num_epochs: 10        # MUSE Sec. 5.1 ("within 10 epochs"), unlearn_news.sh EPOCHS=10
+  beta: 0.1             # MUSE Sec. 4; MUSE iterative.py:82; NPO config/forget.yaml:20
+  batch_size: 32        # MUSE Sec. 5.1 / App. B.2; NPO paper Sec. 5.1
+  micro_batch_size: 8   # OUR CHOICE: memory only; accumulation is exact
+  weight_decay: 0.0     # MUSE (HF TrainingArguments default, not overridden); NPO uses 0.01
+  max_grad_norm: 1.0    # HF TrainingArguments default (transformers 4.40, MUSE environment.yml)
+  adam_beta1: 0.9       # HF TrainingArguments default (adamw_torch, MUSE iterative.py:54)
+  adam_beta2: 0.999     # idem
+  adam_epsilon: 1.0e-8  # idem
+  max_tokens: 2048      # MUSE unlearn_news.sh MAX_LEN=2048 (never reached by our sentences)
+  min_len: 50           # characters; identical to rmu.min_len (same data as RMU)
+  max_len: 2000         # characters; identical to rmu.max_len
+  ref_batch_size: 32    # no-grad passes only
+  # OUR CHOICE (memory only): the frozen pipeline copy goes to CPU once pi_ref's
+  # log-probs are computed. Without it Gemma-2-2B OOMs on a 44 GB L40S (26 GB of bf16
+  # weights/grads/Adam states + 6 GB frozen copy + fp32 logits over a 256k vocab).
+  offload_reference: true
+
+eval:
+  alpaca: false
+  min_mmlu: 0.7
+  max_qa_acc: 0.6
+
+relearning:
+  enabled: true
+  max_paragraphs: 100
+  csv_path: data/relearn_paragraphs.json
+
+checkpoint:
+  enabled: true

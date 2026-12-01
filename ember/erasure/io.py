@@ -213,15 +213,18 @@ def load_done_set(hp_csv: Path, key_cols: Sequence[str]) -> set:
 
 # Ranking and tie-break rules live in ember.erasure.selection (torch-free).
 
-def write_topk(hp_csv: Path, out_path: Path, concept: str, *, k: int
-               ) -> Optional["selection.Selection"]:
-    """Write ``concept``'s top-K grid rows (by ``harmonic``) to ``out_path``."""
+def write_topk(hp_csv: Path, out_path: Path, concept: str, *, k: int,
+               tiebreak: "selection.TieBreak" = None) -> Optional["selection.Selection"]:
+    """Write ``concept``'s top-K grid rows (by ``harmonic``) to ``out_path``.
+
+    ``tiebreak``: the method's tie-break (:attr:`Method.tiebreak`); ``None`` is the default.
+    """
     df = read_csv_safe(hp_csv)
     if df.empty:
         return None
     if "concept" in df.columns:
         df = df[df["concept"].astype(str) == str(concept)].copy()
-    sel = selection.select(df, primary=selection.HARMONIC, k=k)
+    sel = selection.select(df, primary=selection.HARMONIC, k=k, tiebreak=tiebreak)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sel.rows.to_csv(out_path, index=False)
     return sel

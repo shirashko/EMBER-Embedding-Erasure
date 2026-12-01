@@ -51,6 +51,13 @@ ELM_HP_COLUMNS: List[str] = [
     "loss_erase", "loss_retain", "loss_consistence",
 ]
 
+# NPO+RT: lr, retain_weight (lambda) and epochs are the grid; beta is fixed; the rest are
+# info columns measured after training (see ember/erasure/methods/npo_rt.py).
+NPO_RT_HP_COLUMNS: List[str] = [
+    "lr", "retain_weight", "epochs", "beta",
+    "train_steps", "forget_log_ratio", "forget_nll", "retain_nll",
+]
+
 TRAIN_OPEN_METRICS: List[str] = [
     "mmlu_acc", "mmlu_frac", "mmlu_invalid",
     "qa_acc", "qa_frac",
@@ -104,6 +111,7 @@ def hp_columns_for(method: str) -> List[str]:
         "crisp": CRISP_HP_COLUMNS,
         "pisces": PISCES_HP_COLUMNS,
         "elm":   ELM_HP_COLUMNS,
+        "npo_rt": NPO_RT_HP_COLUMNS,
         "ember": [],
     }[method.lower()]
 
@@ -183,7 +191,7 @@ class RunColumns:
 
 __all__ = [
     "ID_COLUMNS", "EMBED_COLUMNS", "SNMF_HP_COLUMNS", "RMU_HP_COLUMNS", "CRISP_HP_COLUMNS",
-    "PISCES_HP_COLUMNS", "ELM_HP_COLUMNS", "STR_KEY_COLUMNS", "TRAIN_OPEN_METRICS", "TRAIN_MC_METRICS", "ALPACA_METRICS",
+    "PISCES_HP_COLUMNS", "ELM_HP_COLUMNS", "NPO_RT_HP_COLUMNS", "STR_KEY_COLUMNS", "TRAIN_OPEN_METRICS", "TRAIN_MC_METRICS", "ALPACA_METRICS",
     "RELEARN_METRIC", "TEST_OPEN_METRICS", "TEST_MC_METRICS",
     "metric_keys_for_mode", "normalize_metrics_for_mode", "hp_columns_for",
     "cast_key_cell", "hp_key", "RunColumns",

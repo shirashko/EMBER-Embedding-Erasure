@@ -301,7 +301,8 @@ def _run_method_grid(method: methods_base.Method, cfg: RunConfig, policy: EvalPo
             method.restore(hf_model, snap)
             method.on_concept_end(hf_model, concept, cfg)
             if method.writes_topk_csv():
-                io.write_topk(hp_csv, cdir / "top_hps.csv", concept, k=cfg.topk)
+                io.write_topk(hp_csv, cdir / "top_hps.csv", concept, k=cfg.topk,
+                               tiebreak=method.tiebreak)
                 log.info("wrote top-%d to %s", cfg.topk, cdir / "top_hps.csv")
             method.after_concept_grid(concept, hp_csv, out_dir, cfg)
 
@@ -422,7 +423,8 @@ def _pick_best_hp_for_test(
     if valid_csv is not None and valid_csv.exists():
         vdf = io.read_csv_safe(valid_csv)
         if not vdf.empty:
-            sel = selection.select(vdf, primary=policy.validate_rank_column)
+            sel = selection.select(vdf, primary=policy.validate_rank_column,
+                                   tiebreak=method.tiebreak)
             source = valid_csv.name
     if sel is None:
         df = io.read_csv_safe(hp_csv)

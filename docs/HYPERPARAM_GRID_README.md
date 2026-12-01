@@ -261,6 +261,23 @@ sits next to the pipeline's bf16 copy (~16 GB).
 
 ---
 
+## NPO+RT — 120 cells
+
+Configs: `configs/npo_rt_{gemma,llama,qwen}.yaml` (Llama and Qwen extend the Gemma
+config). Full fine-tuning on `L_NPO(forget) + λ·CE(retain)`, β = 0.1.
+
+| Parameter | Values | Source |
+|-----------|--------|--------|
+| `lr_grid` | `5e-6`, `1e-5`, `2e-5` | 1e-5: MUSE §5.1 / NPO §5.1; 5e-6, 2e-5: our choice |
+| `retain_weight_grid` (λ) | `0.5`, `1`, `2`, `5` | NPO paper §5.2 / Fig. 8 |
+| epochs | `1`…`10` (`num_epochs: 10`) | MUSE §5.1; each epoch's model is one cell |
+
+**Total:** `3 × 4 × 10 = 120` (12 training runs per concept: the epochs reuse one run).
+Fixed values, their sources, and the tie-break (fewer epochs, smaller lr, larger λ)
+are in [NPO_RT.md](NPO_RT.md).
+
+---
+
 ## Reproduce configs
 
 Reproduce runs (`--reproduce`, see `configs/reproduce/README.md`) pin the selected cell (**1 cell** per concept), not full 144-cell sweeps.

@@ -55,6 +55,7 @@ HP_COLUMNS_BY_METHOD = {
     "pisces": PISCES_HP_COLUMNS,
     "elm": ["eta", "eta_schedule", "lr", "lora_rank", "lora_alpha", "layer_lo", "layer_hi",
             "train_samples", "num_epochs"],
+    "npo_rt": ["lr", "retain_weight", "epochs", "beta"],
     "ember": [],
 }
 

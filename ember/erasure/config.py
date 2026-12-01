@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-METHODS = ("snmf", "rmu", "crisp", "ember", "pisces", "elm")
+METHODS = ("snmf", "rmu", "crisp", "ember", "pisces", "elm", "npo_rt")
 TRAIN_EVAL_MODES = ("mc", "open")
 
 EMBER_DELTAS = [0.1, 0.5, 1.0, 5.0, 10.0, 50.0, 100.0, 200.0, 500.0, 1000.0]

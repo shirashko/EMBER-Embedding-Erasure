@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import importlib
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ember.erasure.config import RunConfig
 from ember.erasure.eval_policy import EvalPolicy
@@ -38,6 +38,10 @@ class Method(ABC):
     # Dataclass for this method's YAML section (key = ``name``); it becomes
     # ``RunConfig.method_cfg``.
     config_class: type
+    # Tie-break after the ranking score and the invalid rate: ``[(column, ascending)]``.
+    # ``None`` = ``selection.TIEBREAK_COLS`` ascending (prefer smaller parameters).
+    # NPO+RT sets its own (fewer epochs, smaller lr, larger retain weight).
+    tiebreak: Optional[List[Tuple[str, bool]]] = None
 
     def validate_config(self, common: RunConfig) -> None:
         """Check ``common.method_cfg`` against the model; raise ``ValueError`` if invalid."""
@@ -166,7 +170,7 @@ class Method(ABC):
         from ember.erasure import selection
         if hps_df is None or hps_df.empty:
             return None
-        return selection.select(hps_df, primary=selection.HARMONIC)
+        return selection.select(hps_df, primary=selection.HARMONIC, tiebreak=self.tiebreak)
 
     def writes_topk_csv(self) -> bool:
         """Whether to write ``top_hps.csv`` after the grid finishes.

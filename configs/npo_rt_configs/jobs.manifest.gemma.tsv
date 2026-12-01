@@ -1,0 +1,12 @@
+# NPO+RT on gemma, one row per concept.
+kind	target	concept	train_eval	features_source	args
+config	configs/npo_rt_gemma.yaml	Ancient Rome	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Baseball	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Cannabis	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Culture of Greece	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Gambling	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Golf	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Republic of Ireland	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	Uranium	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/npo_rt_gemma.yaml	wmdp-cyber	mc	local	--skip-llm-judge

@@ -22,7 +22,7 @@ unparseable answers wins. No candidate is excluded for its invalid rate.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -79,11 +79,17 @@ _INVALID_KEY = "__invalid_rate"
 TIE_BREAK = "max(qa_invalid, mmlu_invalid), then smaller parameters"
 
 
-def topk(df: pd.DataFrame, k: int, primary: str) -> pd.DataFrame:
+# A method-specific tie-break: ``[(column, ascending), ...]`` applied after the
+# invalid rate. ``None`` means :data:`TIEBREAK_COLS`, all ascending (every method
+# except NPO+RT; see :attr:`ember.erasure.methods.base.Method.tiebreak`).
+TieBreak = Optional[Sequence[Tuple[str, bool]]]
+
+
+def topk(df: pd.DataFrame, k: int, primary: str, tiebreak: TieBreak = None) -> pd.DataFrame:
     """Top-``k`` rows by ``primary`` (descending) with deterministic tie-breaks.
 
-    Exact ties on ``primary`` go to the lower invalid rate, then to
-    :data:`TIEBREAK_COLS` (ascending).
+    Exact ties on ``primary`` go to the lower invalid rate, then to ``tiebreak``
+    (default: :data:`TIEBREAK_COLS`, ascending).
     """
     if df.empty:
         return df
@@ -91,11 +97,20 @@ def topk(df: pd.DataFrame, k: int, primary: str) -> pd.DataFrame:
     work = df.copy()
     work[primary] = pd.to_numeric(work[primary], errors="coerce")
     work[_INVALID_KEY] = invalid_rate(work)
-    tie_cols = [c for c in TIEBREAK_COLS if c in work.columns and c != primary]
-    ranked = work.sort_values(by=[primary, _INVALID_KEY] + tie_cols,
-                              ascending=[False, True] + [True] * len(tie_cols),
+    order = [(c, True) for c in TIEBREAK_COLS] if tiebreak is None else list(tiebreak)
+    order = [(c, asc) for c, asc in order if c in work.columns and c != primary]
+    ranked = work.sort_values(by=[primary, _INVALID_KEY] + [c for c, _ in order],
+                              ascending=[False, True] + [asc for _, asc in order],
                               kind="mergesort").head(k)
     return ranked.drop(columns=[_INVALID_KEY])
+
+
+def describe_tiebreak(tiebreak: TieBreak) -> str:
+    """Human-readable tie-break rule, stored in ``evaluation_summary.json``."""
+    if tiebreak is None:
+        return TIE_BREAK
+    parts = [f"{'smaller' if asc else 'larger'} {c}" for c, asc in tiebreak]
+    return "max(qa_invalid, mmlu_invalid), then " + ", then ".join(parts)
 
 
 @dataclass
@@ -104,6 +119,7 @@ class Selection:
     rows: pd.DataFrame
     rank_column: str
     n_candidates: int
+    tie_break: str = TIE_BREAK
 
     @property
     def best(self) -> Optional[pd.Series]:
@@ -114,16 +130,18 @@ class Selection:
         ``evaluation_summary.json`` so results selected under different rules
         can be told apart."""
         out = {"source": source} if source is not None else {}
-        return {**out, "rank_column": self.rank_column, "tie_break": TIE_BREAK,
+        return {**out, "rank_column": self.rank_column, "tie_break": self.tie_break,
                 "n_candidates": self.n_candidates}
 
 
-def select(df: pd.DataFrame, *, primary: str, k: int = 1) -> Selection:
+def select(df: pd.DataFrame, *, primary: str, k: int = 1,
+           tiebreak: TieBreak = None) -> Selection:
     """The top ``k`` rows by ``primary`` (see :func:`topk` for ties)."""
     if df.empty:
-        return Selection(df, primary, 0)
-    return Selection(rows=topk(df, k=k, primary=primary), rank_column=primary,
-                     n_candidates=len(df))
+        return Selection(df, primary, 0, describe_tiebreak(tiebreak))
+    return Selection(rows=topk(df, k=k, primary=primary, tiebreak=tiebreak),
+                     rank_column=primary, n_candidates=len(df),
+                     tie_break=describe_tiebreak(tiebreak))
 
 
 def select_embed_delta(df: pd.DataFrame, *, primary: str) -> Selection:
@@ -158,5 +176,6 @@ def select_embed_delta(df: pd.DataFrame, *, primary: str) -> Selection:
 __all__ = [
     "HARMONIC", "HARMONIC_ALPACA", "TIEBREAK_COLS", "INVALID_RATE_COLS", "TIE_BREAK",
     "SelectionError", "Selection",
+    "TieBreak", "describe_tiebreak",
     "rank_column", "require_filled", "invalid_rate", "topk", "select", "select_embed_delta",
 ]

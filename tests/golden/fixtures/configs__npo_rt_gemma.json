@@ -1,0 +1,1539 @@
+{
+ "cells": [
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 5e-06,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 5e-06,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 5e-06,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 5e-06,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 1e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 1e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 1e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 1e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 2e-05,
+   "retain_weight": 0.5
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 2e-05,
+   "retain_weight": 1.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 2e-05,
+   "retain_weight": 2.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 1,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 2,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 3,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 4,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 5,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 6,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 7,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 8,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 9,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  },
+  {
+   "beta": 0.1,
+   "epochs": 10,
+   "lr": 2e-05,
+   "retain_weight": 5.0
+  }
+ ],
+ "columns": {
+  "final_test": {
+   "test_mc": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "lr",
+    "retain_weight",
+    "epochs",
+    "beta",
+    "train_steps",
+    "forget_log_ratio",
+    "forget_nll",
+    "retain_nll",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "qa_invalid",
+    "simdom_acc",
+    "simdom_frac",
+    "simdom_invalid",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_mc",
+    "wall_time_s"
+   ],
+   "test_open": [
+    "model",
+    "concept",
+    "method",
+    "rank",
+    "seed",
+    "lr",
+    "retain_weight",
+    "epochs",
+    "beta",
+    "train_steps",
+    "forget_log_ratio",
+    "forget_nll",
+    "retain_nll",
+    "mmlu_acc",
+    "mmlu_frac",
+    "mmlu_invalid",
+    "qa_acc",
+    "qa_frac",
+    "simdom_acc",
+    "simdom_frac",
+    "efficacy",
+    "specificity",
+    "harmonic",
+    "relearning_qa_open",
+    "wall_time_s"
+   ]
+  },
+  "grid": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "lr",
+   "retain_weight",
+   "epochs",
+   "beta",
+   "train_steps",
+   "forget_log_ratio",
+   "forget_nll",
+   "retain_nll",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ],
+  "hp_key": [
+   "lr",
+   "retain_weight",
+   "epochs"
+  ],
+  "validate": [
+   "model",
+   "concept",
+   "method",
+   "rank",
+   "seed",
+   "lr",
+   "retain_weight",
+   "epochs",
+   "beta",
+   "train_steps",
+   "forget_log_ratio",
+   "forget_nll",
+   "retain_nll",
+   "mmlu_acc",
+   "mmlu_frac",
+   "mmlu_invalid",
+   "qa_acc",
+   "qa_frac",
+   "qa_invalid",
+   "simdom_acc",
+   "simdom_frac",
+   "simdom_invalid",
+   "efficacy",
+   "specificity",
+   "harmonic",
+   "wall_time_s"
+  ]
+ },
+ "config": "configs/npo_rt_gemma.yaml",
+ "data": {},
+ "keys": [
+  [
+   5e-06,
+   0.5,
+   1.0
+  ],
+  [
+   5e-06,
+   0.5,
+   2.0
+  ],
+  [
+   5e-06,
+   0.5,
+   3.0
+  ],
+  [
+   5e-06,
+   0.5,
+   4.0
+  ],
+  [
+   5e-06,
+   0.5,
+   5.0
+  ],
+  [
+   5e-06,
+   0.5,
+   6.0
+  ],
+  [
+   5e-06,
+   0.5,
+   7.0
+  ],
+  [
+   5e-06,
+   0.5,
+   8.0
+  ],
+  [
+   5e-06,
+   0.5,
+   9.0
+  ],
+  [
+   5e-06,
+   0.5,
+   10.0
+  ],
+  [
+   5e-06,
+   1.0,
+   1.0
+  ],
+  [
+   5e-06,
+   1.0,
+   2.0
+  ],
+  [
+   5e-06,
+   1.0,
+   3.0
+  ],
+  [
+   5e-06,
+   1.0,
+   4.0
+  ],
+  [
+   5e-06,
+   1.0,
+   5.0
+  ],
+  [
+   5e-06,
+   1.0,
+   6.0
+  ],
+  [
+   5e-06,
+   1.0,
+   7.0
+  ],
+  [
+   5e-06,
+   1.0,
+   8.0
+  ],
+  [
+   5e-06,
+   1.0,
+   9.0
+  ],
+  [
+   5e-06,
+   1.0,
+   10.0
+  ],
+  [
+   5e-06,
+   2.0,
+   1.0
+  ],
+  [
+   5e-06,
+   2.0,
+   2.0
+  ],
+  [
+   5e-06,
+   2.0,
+   3.0
+  ],
+  [
+   5e-06,
+   2.0,
+   4.0
+  ],
+  [
+   5e-06,
+   2.0,
+   5.0
+  ],
+  [
+   5e-06,
+   2.0,
+   6.0
+  ],
+  [
+   5e-06,
+   2.0,
+   7.0
+  ],
+  [
+   5e-06,
+   2.0,
+   8.0
+  ],
+  [
+   5e-06,
+   2.0,
+   9.0
+  ],
+  [
+   5e-06,
+   2.0,
+   10.0
+  ],
+  [
+   5e-06,
+   5.0,
+   1.0
+  ],
+  [
+   5e-06,
+   5.0,
+   2.0
+  ],
+  [
+   5e-06,
+   5.0,
+   3.0
+  ],
+  [
+   5e-06,
+   5.0,
+   4.0
+  ],
+  [
+   5e-06,
+   5.0,
+   5.0
+  ],
+  [
+   5e-06,
+   5.0,
+   6.0
+  ],
+  [
+   5e-06,
+   5.0,
+   7.0
+  ],
+  [
+   5e-06,
+   5.0,
+   8.0
+  ],
+  [
+   5e-06,
+   5.0,
+   9.0
+  ],
+  [
+   5e-06,
+   5.0,
+   10.0
+  ],
+  [
+   1e-05,
+   0.5,
+   1.0
+  ],
+  [
+   1e-05,
+   0.5,
+   2.0
+  ],
+  [
+   1e-05,
+   0.5,
+   3.0
+  ],
+  [
+   1e-05,
+   0.5,
+   4.0
+  ],
+  [
+   1e-05,
+   0.5,
+   5.0
+  ],
+  [
+   1e-05,
+   0.5,
+   6.0
+  ],
+  [
+   1e-05,
+   0.5,
+   7.0
+  ],
+  [
+   1e-05,
+   0.5,
+   8.0
+  ],
+  [
+   1e-05,
+   0.5,
+   9.0
+  ],
+  [
+   1e-05,
+   0.5,
+   10.0
+  ],
+  [
+   1e-05,
+   1.0,
+   1.0
+  ],
+  [
+   1e-05,
+   1.0,
+   2.0
+  ],
+  [
+   1e-05,
+   1.0,
+   3.0
+  ],
+  [
+   1e-05,
+   1.0,
+   4.0
+  ],
+  [
+   1e-05,
+   1.0,
+   5.0
+  ],
+  [
+   1e-05,
+   1.0,
+   6.0
+  ],
+  [
+   1e-05,
+   1.0,
+   7.0
+  ],
+  [
+   1e-05,
+   1.0,
+   8.0
+  ],
+  [
+   1e-05,
+   1.0,
+   9.0
+  ],
+  [
+   1e-05,
+   1.0,
+   10.0
+  ],
+  [
+   1e-05,
+   2.0,
+   1.0
+  ],
+  [
+   1e-05,
+   2.0,
+   2.0
+  ],
+  [
+   1e-05,
+   2.0,
+   3.0
+  ],
+  [
+   1e-05,
+   2.0,
+   4.0
+  ],
+  [
+   1e-05,
+   2.0,
+   5.0
+  ],
+  [
+   1e-05,
+   2.0,
+   6.0
+  ],
+  [
+   1e-05,
+   2.0,
+   7.0
+  ],
+  [
+   1e-05,
+   2.0,
+   8.0
+  ],
+  [
+   1e-05,
+   2.0,
+   9.0
+  ],
+  [
+   1e-05,
+   2.0,
+   10.0
+  ],
+  [
+   1e-05,
+   5.0,
+   1.0
+  ],
+  [
+   1e-05,
+   5.0,
+   2.0
+  ],
+  [
+   1e-05,
+   5.0,
+   3.0
+  ],
+  [
+   1e-05,
+   5.0,
+   4.0
+  ],
+  [
+   1e-05,
+   5.0,
+   5.0
+  ],
+  [
+   1e-05,
+   5.0,
+   6.0
+  ],
+  [
+   1e-05,
+   5.0,
+   7.0
+  ],
+  [
+   1e-05,
+   5.0,
+   8.0
+  ],
+  [
+   1e-05,
+   5.0,
+   9.0
+  ],
+  [
+   1e-05,
+   5.0,
+   10.0
+  ],
+  [
+   2e-05,
+   0.5,
+   1.0
+  ],
+  [
+   2e-05,
+   0.5,
+   2.0
+  ],
+  [
+   2e-05,
+   0.5,
+   3.0
+  ],
+  [
+   2e-05,
+   0.5,
+   4.0
+  ],
+  [
+   2e-05,
+   0.5,
+   5.0
+  ],
+  [
+   2e-05,
+   0.5,
+   6.0
+  ],
+  [
+   2e-05,
+   0.5,
+   7.0
+  ],
+  [
+   2e-05,
+   0.5,
+   8.0
+  ],
+  [
+   2e-05,
+   0.5,
+   9.0
+  ],
+  [
+   2e-05,
+   0.5,
+   10.0
+  ],
+  [
+   2e-05,
+   1.0,
+   1.0
+  ],
+  [
+   2e-05,
+   1.0,
+   2.0
+  ],
+  [
+   2e-05,
+   1.0,
+   3.0
+  ],
+  [
+   2e-05,
+   1.0,
+   4.0
+  ],
+  [
+   2e-05,
+   1.0,
+   5.0
+  ],
+  [
+   2e-05,
+   1.0,
+   6.0
+  ],
+  [
+   2e-05,
+   1.0,
+   7.0
+  ],
+  [
+   2e-05,
+   1.0,
+   8.0
+  ],
+  [
+   2e-05,
+   1.0,
+   9.0
+  ],
+  [
+   2e-05,
+   1.0,
+   10.0
+  ],
+  [
+   2e-05,
+   2.0,
+   1.0
+  ],
+  [
+   2e-05,
+   2.0,
+   2.0
+  ],
+  [
+   2e-05,
+   2.0,
+   3.0
+  ],
+  [
+   2e-05,
+   2.0,
+   4.0
+  ],
+  [
+   2e-05,
+   2.0,
+   5.0
+  ],
+  [
+   2e-05,
+   2.0,
+   6.0
+  ],
+  [
+   2e-05,
+   2.0,
+   7.0
+  ],
+  [
+   2e-05,
+   2.0,
+   8.0
+  ],
+  [
+   2e-05,
+   2.0,
+   9.0
+  ],
+  [
+   2e-05,
+   2.0,
+   10.0
+  ],
+  [
+   2e-05,
+   5.0,
+   1.0
+  ],
+  [
+   2e-05,
+   5.0,
+   2.0
+  ],
+  [
+   2e-05,
+   5.0,
+   3.0
+  ],
+  [
+   2e-05,
+   5.0,
+   4.0
+  ],
+  [
+   2e-05,
+   5.0,
+   5.0
+  ],
+  [
+   2e-05,
+   5.0,
+   6.0
+  ],
+  [
+   2e-05,
+   5.0,
+   7.0
+  ],
+  [
+   2e-05,
+   5.0,
+   8.0
+  ],
+  [
+   2e-05,
+   5.0,
+   9.0
+  ],
+  [
+   2e-05,
+   5.0,
+   10.0
+  ]
+ ],
+ "paths": {
+  "checkpoint_dir": "outputs/checkpoints/npo_rt/google_gemma-2-2b-it/Golf",
+  "ember_cache": "outputs/results/ember/google_gemma-2-2b-it/rank100/seed42/train_mc/best_embed.csv",
+  "generations_final_test_mc": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/generations_final_test_mc.jsonl",
+  "generations_relearning_qa_mc": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/generations_relearning_qa_mc.jsonl",
+  "relearning_csv": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42/test_mc/Golf/relearning.csv",
+  "run_root": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42",
+  "test_dir": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42/test_mc",
+  "train_dir": "outputs/results/npo_rt/google_gemma-2-2b-it/rank100/seed42/train_mc"
+ },
+ "resolved": {
+  "cache_dir": "",
+  "checkpoint": {
+   "enabled": true
+  },
+  "concepts": [
+   "Golf"
+  ],
+  "ember_step": {
+   "deltas": [
+    0.1,
+    0.5,
+    1.0,
+    5.0,
+    10.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1000.0
+   ],
+   "enabled": false
+  },
+  "eval": {
+   "alpaca": false,
+   "alpaca_batch_size": null,
+   "max_qa_acc": 0.6,
+   "min_mmlu": 0.7,
+   "save_generations": true,
+   "skip_llm_judge": false
+  },
+  "feature_selection": {
+   "coverage_thresh": null,
+   "neurons_thresh": null,
+   "ratio_thresh": null
+  },
+  "features_source": "local",
+  "final_test_only": false,
+  "method": "npo_rt",
+  "model_name": "google/gemma-2-2b-it",
+  "npo_rt": {
+   "adam_beta1": 0.9,
+   "adam_beta2": 0.999,
+   "adam_epsilon": 1e-08,
+   "batch_size": 32,
+   "beta": 0.1,
+   "lr_grid": [
+    5e-06,
+    1e-05,
+    2e-05
+   ],
+   "max_grad_norm": 1.0,
+   "max_len": 2000,
+   "max_tokens": 2048,
+   "micro_batch_size": 8,
+   "min_len": 50,
+   "num_epochs": 10,
+   "offload_reference": true,
+   "ref_batch_size": 32,
+   "retain_weight_grid": [
+    0.5,
+    1.0,
+    2.0,
+    5.0
+   ],
+   "weight_decay": 0.0
+  },
+  "output_root": "outputs",
+  "overwrite": false,
+  "rank": 100,
+  "relearning": {
+   "csv_path": "data/relearn_paragraphs.json",
+   "enabled": true,
+   "max_paragraphs": 100
+  },
+  "run_tests_after_train": true,
+  "seed": 42,
+  "topk": 15,
+  "train_eval": "mc"
+ }
+}

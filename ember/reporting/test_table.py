@@ -28,6 +28,7 @@ TEST_SPLIT_BY_METHOD = {
     "rmu": "mc",
     "pisces": "open",
     "elm": "mc",
+    "npo_rt": "mc",
 }
 
 CONCEPT_ORDER = (

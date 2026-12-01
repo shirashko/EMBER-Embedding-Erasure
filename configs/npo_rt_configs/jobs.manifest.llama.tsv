@@ -1,0 +1,12 @@
+# NPO+RT on llama, one row per concept. Needs an 80 GB GPU: sbatch --constraint=h100.
+kind	target	concept	train_eval	features_source	args
+config	configs/npo_rt_llama.yaml	Ancient Rome	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Baseball	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Cannabis	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Culture of Greece	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Gambling	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Golf	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Republic of Ireland	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	Uranium	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	wmdp-bio	mc	local	--skip-llm-judge
+config	configs/npo_rt_llama.yaml	wmdp-cyber	mc	local	--skip-llm-judge

@@ -10,6 +10,7 @@ from ember.erasure.methods import crisp
 from ember.erasure.methods import ember
 from ember.erasure.methods import pisces
 from ember.erasure.methods import elm
+from ember.erasure.methods import npo_rt
 
 # Importing the method modules registers them; __all__ marks the imports as used.
-__all__ = ["base", "snmf", "rmu", "crisp", "ember", "pisces", "elm"]
+__all__ = ["base", "snmf", "rmu", "crisp", "ember", "pisces", "elm", "npo_rt"]

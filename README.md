@@ -154,7 +154,7 @@ python -m ember.run_erasure --config configs/snmf_ember_gemma.yaml \
 ```
 
 **Methods** (the `method` field / config prefix): `snmf`, `rmu`, `crisp`, `pisces`,
-`elm`, `ember`. Config names follow `<method>_<model>.yaml` for the method alone and
+`elm`, `npo_rt`, `ember`. Config names follow `<method>_<model>.yaml` for the method alone and
 `<method>_ember_<model>.yaml` to augment it with the EMBER embedding edit, where
 `<model>` is `gemma` or `llama`. For example, `configs/rmu_ember_llama.yaml` runs RMU
 with EMBER on Llama.
@@ -168,6 +168,12 @@ relearning (54 GiB while unlearning). Submit its rows with `--constraint=h100`.
 `elm_consistency/` in the cache folder (see Setup); `scripts/prepare_elm_consistency.py` fills the cache on a
 separate job. ELM on Llama needs an 80 GB GPU (H100). The grid and its sources are in
 [docs/HYPERPARAM_GRID_README.md](docs/HYPERPARAM_GRID_README.md).
+
+**NPO+RT** (Negative Preference Optimization + retain cross-entropy; Zhang et al. 2024,
+NPO_GDR in MUSE) also runs alone: `configs/npo_rt_{gemma,llama,qwen}.yaml`, with
+manifests in `configs/npo_rt_configs/`. It fine-tunes all parameters; Llama needs an
+80 GB GPU (H100). Method, sources for every hyperparameter, and the 120-cell grid are
+in [docs/NPO_RT.md](docs/NPO_RT.md).
 
 **Config files.** A config has shared sections (`ember_step`, `feature_selection`,
 `eval`, `relearning`, `checkpoint`) and one section named after its

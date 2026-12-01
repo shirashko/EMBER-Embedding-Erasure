@@ -1,0 +1,8 @@
+# NPO+RT on Qwen3.5-2B: the Gemma config with Qwen's model.
+#
+# Usage:
+#   python -m ember.run_erasure --config configs/npo_rt_qwen.yaml --train-eval mc \
+#       --concepts Golf --skip-llm-judge
+
+extends: npo_rt_gemma.yaml
+model_name: Qwen/Qwen3.5-2B
