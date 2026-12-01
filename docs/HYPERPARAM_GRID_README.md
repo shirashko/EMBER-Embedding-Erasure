@@ -32,7 +32,7 @@ All set `ember_step.enabled: false`, so only the method's own HPs are swept.
 | `run_tests_after_train` | Run held-out `test_mc` / `test_open` after picking best HP. |
 | `feature_selection.ratio_thresh` | SNMF/embed: min concept/neutral feature score ratio (higher = fewer features). |
 | `eval.min_mmlu` | Grid early-stop if general knowledge drops too much (vs baseline). |
-| `eval.max_qa_acc` | Grid early-stop if concept QA stays too high (not enough forgetting). |
+| `eval.max_qa_acc` | Grid early-stop if concept QA stays too high (not enough forgetting). Open mode only: not applied with `--train-eval mc`. |
 | `eval.alpaca` | Alpaca scoring in validate/final test (Gemini; skipped in grid for these methods). |
 | `eval.skip_llm_judge` | Skip Gemini (Alpaca + open-QA). |
 | `relearning.enabled` | Post-test fine-tune on concept text to measure knowledge return. |

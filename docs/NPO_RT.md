@@ -146,6 +146,8 @@ because it is the raw-text setting.
 | grad clipping | max norm 1.0 | HF TrainingArguments default, not overridden by MUSE (`iterative.py:48-58`), NPO or OU | |
 | effective batch | 32 | MUSE paper §5.1 / App. B.2; MUSE code `unlearn_news.sh:12` (4 per device × 8 GPUs); NPO paper §5.1, NPO code `forget.yaml:11-12` (4 × accum 4 × 2 GPUs); OU `muse/default.yaml:44-45` (4 × accum 8) | ~300 sentences → 10 steps/epoch; the last, partial batch is kept (HF `dataloader_drop_last=False`) |
 | micro-batch | 8 (gradient accumulation to 32) | **OUR CHOICE**, memory only | exact: the NPO term is weighted by sequences, the CE by tokens, so the loss equals the full-batch loss (tested) |
+| `gradient_checkpointing` | Llama `true`; Gemma, Qwen `false` | **OUR CHOICE**, memory only | HF gradient checkpointing (`use_reentrant: False`): activations are recomputed in the backward pass, the gradients are identical (tested). Switched off before relearning, so relearning runs the same code as for every method |
+| `adam_foreach` | Llama `false`; Gemma, Qwen `true` | **OUR CHOICE**, memory only | `false` = `torch.optim.AdamW(foreach=False)`: the same `adamw_torch` update, applied one parameter at a time instead of torch's default multi-tensor path, which allocates a temporary the size of all parameters in `step()`. Same update up to floating-point rounding (tested) |
 | precision | bf16 weights, gradients and Adam states | MUSE code `iterative.py:56` (`bf16=True`) with the model loaded in bf16 (`baselines/baselines/utils.py`, `load_model`) | see the caveat below |
 | parameters | all (full fine-tuning) | MUSE (no PEFT); NPO code `forget.yaml:3-4` (LoRA r = 0) | the embedding and Gemma's untied `lm_head` included |
 | max tokens | 2048 | MUSE code `unlearn_news.sh:9`; OU `configs/data/datasets/MUSE_forget.yaml:9` | |
@@ -186,9 +188,16 @@ model is bf16 for every method, so evaluation is unaffected.
   from a fresh model. The final-test checkpoint is therefore a seeded retrain of the
   selected cell, as for RMU. GPU kernels are not bitwise deterministic, so its info
   columns are logged and can be compared with the grid row of the same cell.
-- **Selection:** the same pipeline as every method. Grid on `train_mc` with the
-  `min_mmlu` / `max_qa_acc` gates → top-15 by `harmonic` → validation → best by
-  `harmonic` → final test on the test split → checkpoint → relearning.
+- **Selection:** the same pipeline as every method. Grid on `train_mc` → top-15 by
+  `harmonic` → validation → best by `harmonic` → final test on the test split →
+  checkpoint → relearning.
+- **Early discard in the grid.** In `--train-eval mc` (all our runs) only the MMLU gate
+  is active. A cell stops after MMLU, with `harmonic` = 0, when
+  `mmlu_frac = clip((mmlu_acc − 0.25) / (mmlu_base − 0.25), 0, 1) < eval.min_mmlu` (0.7).
+  The `eval.max_qa_acc` gate exists only in open mode (`ember/evals/orchestrator.py`).
+  So a grid cell with `harmonic` = 0 and a filled `specificity` was fully evaluated:
+  its QA accuracy did not fall below the base model's, so `qa_frac` = 1 and efficacy = 0.
+  This is the same for every method.
 - **Tie-break (NPO+RT only).** It mirrors the "smaller parameters" rule of the other
   methods by preferring the weakest intervention. Exact ties on the score go to:
   1. lower invalid rate, max(`qa_invalid`, `mmlu_invalid`)
@@ -206,11 +215,25 @@ model is bf16 for every method, so evaluation is unaffected.
   `lm_head` makes it 2.6B parameters), plus fp32 logits. With the frozen copy resident,
   Gemma ran out of memory on a 44 GB L40S, so `offload_reference: true` is set for every
   model.
-- **Llama-3.1-8B:** the working model needs about 64 GB (16 GB weights + 16 GB
-  gradients + 32 GB bf16 Adam states, plus activations). With
-  `npo_rt.offload_reference: true`, the pipeline's frozen
-  16 GB copy goes to CPU after its reference NLLs are computed, and comes back when the
-  concept finishes (set for all three models). **Needs an 80 GB GPU (H100).**
+- **Llama-3.1-8B:** weights, gradients and the two bf16 Adam moments hold 59.9 GiB
+  (4 × 16.06 GB). With `npo_rt.offload_reference: true`, the pipeline's frozen 15 GiB
+  copy goes to CPU after its reference NLLs are computed, and comes back when the concept
+  finishes (set for all three models). That alone still ran out of memory on an 80 GB
+  H100. A probe on Golf (8-sentence micro-batches) measured two spikes on top of the
+  59.9 GiB:
+  - **+21 GiB of activations** on some micro-batches. The forget and retain forward
+    passes are held for one backward, and a micro-batch is padded to its longest
+    sentence. WMDP sentences (~250 tokens) are worse.
+  - **+15 GiB in `opt.step()`** from AdamW's default foreach path (peak 74.9 GiB at step
+    1; 61.9 GiB with `foreach=False`).
+
+  Micro-batch 2 also ran out of memory (Golf and wmdp-bio). `npo_rt_llama.yaml` therefore
+  sets `gradient_checkpointing: true` and `adam_foreach: false`, two memory-only settings
+  (table above). Gemma and Qwen keep the defaults and are unchanged. **Needs an 80 GB GPU
+  (H100).** The H200 nodes (141 GB, sm_90) would fit without these settings, but the
+  single 8-GPU node had a multi-day queue.
+- **Per-epoch log:** each epoch's training time and peak GPU memory
+  (`torch.cuda.max_memory_allocated`) are logged and written to the training log.
 - **GPU required:** without CUDA, `on_concept_start` raises before any work (the shared
   pipeline would otherwise fall back to CPU).
 - **Why not B200:** the B200 nodes would avoid the offload, but the `ember` env's torch
@@ -264,6 +287,9 @@ loss, total loss, mean forget log-ratio and gradient norm.
 - padding does not change a sequence's NLL;
 - the OpenUnlearning equivalence (above);
 - epoch reuse is exact, going back an epoch retrains, gradient accumulation is exact;
+- the memory-only settings are exact: gradient checkpointing gives the same loss and
+  gradients, `adam_foreach: false` the same AdamW update, and training through `apply()`
+  with both on gives the same weights (checkpointing is switched off before relearning);
 - the data is identical to RMU's;
 - it raises without CUDA;
 - the tie-break orders rows as specified, and the default tie-break is unchanged.

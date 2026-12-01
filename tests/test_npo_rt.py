@@ -183,6 +183,47 @@ class NpoLossTest(unittest.TestCase):
         self.assertAlmostEqual(float(a[0]), float(b[0]), places=4)
 
 
+class MemorySettingsTest(unittest.TestCase):
+    """The Llama memory-only settings change neither the loss, the gradients nor the update."""
+
+    def test_gradient_checkpointing_gives_same_loss_and_gradients(self):
+        f, r = batch(20, n=6), batch(21, n=6)
+        ref_nll = L.compute_batch_nll(perturbed(tiny_model(), 0.1), f)[0].detach()
+        results = []
+        for checkpointing in (False, True):
+            model = tiny_model()
+            if checkpointing:
+                model.gradient_checkpointing_enable(
+                    gradient_checkpointing_kwargs={"use_reentrant": False})
+                self.assertTrue(model.is_gradient_checkpointing)
+            model.train()
+            out = L.npo_rt_loss(model, f, ref_nll, r, beta=0.1, retain_weight=2.0)
+            model.zero_grad(set_to_none=True)
+            out["loss"].backward()
+            results.append((float(out["loss"]), [p.grad.clone() for p in model.parameters()]))
+        (l0, g0), (l1, g1) = results
+        self.assertAlmostEqual(l0, l1, places=6)
+        for a, b in zip(g0, g1):
+            self.assertTrue(torch.allclose(a, b, atol=1e-6, rtol=1e-5))
+
+    def test_adamw_foreach_off_gives_same_update(self):
+        f, r = batch(22, n=6), batch(23, n=6)
+        ref_nll = L.compute_batch_nll(perturbed(tiny_model(), 0.1), f)[0].detach()
+        states = []
+        for foreach in (None, False):
+            model = tiny_model()
+            opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.0,
+                                    foreach=foreach)
+            for _ in range(3):
+                out = L.npo_rt_loss(model, f, ref_nll, r, beta=0.1, retain_weight=1.0)
+                opt.zero_grad(set_to_none=True)
+                out["loss"].backward()
+                opt.step()
+            states.append([p.detach().clone() for p in model.parameters()])
+        for a, b in zip(*states):
+            self.assertTrue(torch.allclose(a, b, atol=1e-6, rtol=1e-5))
+
+
 class OpenUnlearningEquivalenceTest(unittest.TestCase):
     """Our NPO+RT loss (precomputed reference NLLs) == OpenUnlearning's NPO.compute_loss
     (reference model run in the step), same batch and model."""
@@ -310,6 +351,22 @@ class TrainingLoopTest(unittest.TestCase):
         finally:
             self.patches[-1].start()
         self.assertIsNone(self.method._ref_nll)        # nothing was computed
+
+    def test_memory_settings_train_the_same_model(self):
+        m = self.method
+        m.on_concept_start(self.frozen, "Golf", self.cfg)
+        self._apply(2)
+        default = self._state()
+        m.on_concept_end(self.frozen, "Golf", self.cfg)
+        m.on_concept_start(self.frozen, "Golf", self.cfg)
+        self._apply(2, gradient_checkpointing=True, adam_foreach=False)
+        self.assertTrue(m.get_model_to_eval().is_gradient_checkpointing)
+        low_mem = self._state()
+        m.before_relearning(self.frozen, "Golf", self.cfg)   # relearning: default code path
+        self.assertFalse(m.get_model_to_eval().is_gradient_checkpointing)
+        m.on_concept_end(self.frozen, "Golf", self.cfg)
+        for k in default:
+            self.assertTrue(torch.allclose(default[k], low_mem[k], atol=1e-5), k)
 
     def test_same_data_as_rmu(self):
         from ember.erasure.methods import npo_rt, rmu

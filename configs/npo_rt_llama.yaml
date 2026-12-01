@@ -1,7 +1,11 @@
-# NPO+RT on Llama-3.1-8B-Instruct: the Gemma config with Llama's model and rank.
-# Full fine-tuning in bf16 with torch AdamW (bf16 states) needs ~64 GB for the working
-# model; the pipeline's frozen bf16 copy (16 GB) is moved to CPU while a concept trains
-# (offload_reference, inherited). Needs an 80 GB GPU (H100):
+# NPO+RT on Llama-3.1-8B-Instruct: the Gemma config with Llama's model and rank, plus
+# two memory-only settings. Full fine-tuning in bf16 with torch AdamW (bf16 states) holds
+# 60 GiB of weights, gradients and Adam moments; the pipeline's frozen bf16 copy (15 GiB)
+# is moved to CPU while a concept trains (offload_reference, inherited). On an 80 GB
+# H100 that still ran out of memory (measured: +21 GiB of activations on long padded
+# micro-batches, +15 GiB temporary in AdamW's foreach step), so this config also sets
+# gradient checkpointing and AdamW's per-parameter path. Both are OUR CHOICE and change
+# neither the loss, the gradients nor the update (NPO_RT.md, "Memory"). Needs an H100:
 #   sbatch --constraint=h100 ...
 #
 # Usage:
@@ -11,6 +15,9 @@
 extends: npo_rt_gemma.yaml
 model_name: meta-llama/Llama-3.1-8B-Instruct
 rank: 200
+npo_rt:
+  gradient_checkpointing: true   # OUR CHOICE, memory only: identical gradients
+  adam_foreach: false            # OUR CHOICE, memory only: same AdamW update, per parameter
 
 eval:
   alpaca_batch_size: 75   # as rmu_llama.yaml

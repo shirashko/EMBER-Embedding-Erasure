@@ -179,8 +179,10 @@ released code (`external/ELM`, with the bug fixes listed in
   file changes, the affected baselines are recomputed on the next run instead of
   silently reusing old numbers.
 - **Grid early stop.** In a method's grid, a cell below `eval.min_mmlu` (MMLU
-  fraction kept) or above `eval.max_qa_acc` stops early and is written with
-  `harmonic` = 0 as a penalty; its unevaluated metrics are not real scores.
+  fraction kept) stops early and is written with `harmonic` = 0 as a penalty; its
+  unevaluated metrics are not real scores. A cell above `eval.max_qa_acc` stops early
+  the same way, but only with `--train-eval open`: in multiple-choice mode the QA gate
+  is not applied (`ember/evals/orchestrator.py`).
   Validation and the final test always evaluate fully.
 - **Relearning is isolated per concept.** Relearning fine-tunes every weight of
   the model it is given. For methods that edit the shared model in place (SNMF,

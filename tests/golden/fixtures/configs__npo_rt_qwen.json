@@ -1500,8 +1500,10 @@
    "adam_beta1": 0.9,
    "adam_beta2": 0.999,
    "adam_epsilon": 1e-08,
+   "adam_foreach": true,
    "batch_size": 32,
    "beta": 0.1,
+   "gradient_checkpointing": false,
    "lr_grid": [
     5e-06,
     1e-05,

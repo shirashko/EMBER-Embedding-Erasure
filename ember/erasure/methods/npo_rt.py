@@ -83,6 +83,14 @@ class NpoRtConfig:
     ref_batch_size: int = 32             # batch size of the no-grad passes
     # Move the pipeline's frozen model to CPU while a concept trains (Llama on 80 GB).
     offload_reference: bool = False
+    # Memory-only settings (OUR CHOICE; NPO_RT.md "Memory"). Neither changes the loss,
+    # the gradients or the update, only how they are computed:
+    # recompute activations in the backward pass (HF gradient checkpointing) ...
+    gradient_checkpointing: bool = False
+    # ... and AdamW's per-parameter loop instead of its multi-tensor ("foreach") path,
+    # which allocates a temporary the size of all parameters in step(). True keeps
+    # torch's default (foreach on CUDA), as MUSE's adamw_torch.
+    adam_foreach: bool = True
 
 
 # --------------------------------------------------------------------------- #
@@ -257,6 +265,10 @@ class NpoRtMethod(Method):
         # end the epoch reuse (the model will no longer be at a known epoch).
         self._optimizer = None
         self._run_key = None
+        # Relearning runs with the same code path as for every other method.
+        if (self._working_model is not None
+                and getattr(self._working_model, "is_gradient_checkpointing", False)):
+            self._working_model.gradient_checkpointing_disable()
         torch.cuda.empty_cache()
 
     # ------------------------------------------------------------------ #
@@ -279,8 +291,18 @@ class NpoRtMethod(Method):
 
         with torch.enable_grad():
             for epoch in range(self._epochs_done + 1, target + 1):
+                if torch.cuda.is_available():
+                    torch.cuda.reset_peak_memory_stats()
+                t0 = time.time()
                 self._train_epoch(epoch, lr, rw, concept, common)
                 self._epochs_done = epoch
+                peak = (torch.cuda.max_memory_allocated() / 2 ** 30
+                        if torch.cuda.is_available() else float("nan"))
+                log.info("NPO+RT: epoch %d trained in %.1fs | peak GPU memory %.2f GiB",
+                         epoch, time.time() - t0, peak)
+                self._write_log(concept, common, lr, rw,
+                                {"event": "epoch", "epoch": epoch,
+                                 "train_seconds": time.time() - t0, "peak_gpu_gib": peak})
 
         self._optimizer.zero_grad(set_to_none=True)
         self._working_model.eval()
@@ -302,7 +324,8 @@ class NpoRtMethod(Method):
                      ) -> Tuple[Any, ...]:
         fixed = {k: v for k, v in asdict(common.method_cfg).items()
                  if k not in ("lr_grid", "retain_weight_grid", "num_epochs",
-                              "ref_batch_size", "offload_reference")}
+                              "ref_batch_size", "offload_reference",
+                              "gradient_checkpointing", "adam_foreach")}
         return (concept, common.model_name, int(common.seed), lr, rw,
                 json.dumps(fixed, sort_keys=True))
 
@@ -313,11 +336,16 @@ class NpoRtMethod(Method):
         self._working_model, _ = load_hf_model(common.model_name, common.cache_dir)
         for p in self._working_model.parameters():      # full fine-tuning
             p.requires_grad_(True)
+        if cfg.gradient_checkpointing:
+            self._working_model.gradient_checkpointing_enable(
+                gradient_checkpointing_kwargs={"use_reentrant": False})
         self._working_model.train()
-        # adamw_torch with the HF TrainingArguments defaults MUSE ran with.
+        # adamw_torch with the HF TrainingArguments defaults MUSE ran with. foreach=None
+        # is torch's default (multi-tensor on CUDA); False only changes memory use.
         self._optimizer = torch.optim.AdamW(
             self._working_model.parameters(), lr=lr, weight_decay=float(cfg.weight_decay),
-            betas=(float(cfg.adam_beta1), float(cfg.adam_beta2)), eps=float(cfg.adam_epsilon))
+            betas=(float(cfg.adam_beta1), float(cfg.adam_beta2)), eps=float(cfg.adam_epsilon),
+            foreach=None if cfg.adam_foreach else False)
         self._epochs_done = 0
         self._global_step = 0
         self._run_id = time.strftime("%Y%m%dT%H%M%S")
